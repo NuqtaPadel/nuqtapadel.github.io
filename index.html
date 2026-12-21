@@ -1207,7 +1207,7 @@ function fsDecode(doc){const f=(doc&&doc.fields)||{},str=x=>x&&x.stringValue!=nu
 async function fsGet(code){const r=await fetch(SYB()+code,{cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw new Error('get '+r.status);return fsDecode(await r.json())}
 async function fsPatch(code,fields,paths){const q=paths.map(x=>'updateMask.fieldPaths='+encodeURIComponent(x)).join('&');const r=await fetch(SYB()+code+'?'+q,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields})});if(!r.ok)throw new Error('patch '+r.status)}
 const syLink=k=>location.origin+location.pathname+'?'+k+'='+(VIEWC||(JOIN&&JOIN.code)||(SY&&SY.code));
-function pubS(s){const o=clone(s);delete o.reg;delete o.money;const n=Object.assign({},o.names||{});[...new Set([...(o.players||[]),...(o.active||[])])].forEach(id=>{if(!n[id])n[id]=nm(s,id)});o.names=n;o._g=groups.length?grp().name:'';return JSON.stringify(o)}
+function pubS(s){const o=clone(s);delete o.reg;delete o.money;const n=Object.assign({},o.names||{});[...new Set([...(o.players||[]),...(o.active||[])])].forEach(id=>{if(!n[id])n[id]=nm(s,id)});o.names=n;o._g=groups.length?grp().name:'';try{o._b=ident().name}catch(_){}return JSON.stringify(o)}
 async function hostTick(){
   const s0=allSessions.find(x=>x.id===SY.sid);if(!s0){SY=null;sySave();return}
   const doc=(await fsGet(SY.code))||{s:'',h:{},a:{},g:{}};
@@ -1239,7 +1239,7 @@ async function guestTick(){
   const D={};Object.entries(doc.h).forEach(([f,raw])=>{try{const e=JSON.parse(raw),k=kf(f);if(!s.scores[k]&&(VIEWC||e.m===msig(s,k)))D[k]=e.v}catch(_){}});
   if(JOIN)Object.entries(JOIN.pend).forEach(([k,e])=>{if(e.m===msig(s,k))D[k]=e.v});
   const sig=doc.s+JSON.stringify(D);if(sig===syLast)return;syLast=sig;
-  const g={id:s.gid||'gj',name:s._g||'البطولة',roster:Object.entries(s.names||{}).map(([id,name])=>({id,name}))};
+  const g={id:s.gid||'gj',name:s._g||'البطولة',brand:s._b?{name:s._b}:undefined,roster:Object.entries(s.names||{}).map(([id,name])=>({id,name}))};
   groups=[g];allSessions=[s];gid=g.id;applyGroup();lsSave();
   drafts=D;syBuilt={};Object.keys(D).forEach(k=>syBuilt[k]=nv(D[k]));safeRender();
 }
