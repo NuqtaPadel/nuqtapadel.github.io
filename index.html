@@ -592,9 +592,9 @@ async function drawPost(type,fmt,o={}){
 
   /* ---- group photo ---- */
   if(type==='photo'){if(!photo){T('اختر صورة الشباب',W/2,H/2,{z:52,w:700,col:sa(.5),al:'center'});T('وتطلع بإطار '+(I.name||'نقطة'),W/2,H/2+64,{z:32,col:sa(.4),al:'center'})}
-    const n=s.players.length,dl=`${fmtDate(s.created,{weekday:'long',day:'numeric',month:'long'})} · ${n} لاعب`;
-    const y=bot-(story?250:200);dot(R-12,y-6,12,LIME);
-    T(sName(s),R,y+(story?96:84),{z:story?96:84,w:700,max:CW,min:40});T(dl,R,y+(story?156:138),{z:34,col:sa(.85),max:CW});
+    const n=s.players.length,dl=`${fmtDate(s.created,{weekday:'long',day:'numeric',month:'long'})} · ${n} لاعبين`;
+    const y=bot-(story?270:220);dot(R-12,y-24,12,LIME);
+    T(isT(s)?sName(s):'لعب حبي',R,y+(story?96:84),{z:story?96:84,w:700,max:CW,min:40});T(dl,R,y+(story?172:152),{z:34,col:sa(.85),max:CW});
     return await done()}
 
   /* ---- block layouts ---- */
