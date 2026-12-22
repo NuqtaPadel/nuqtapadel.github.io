@@ -92,9 +92,17 @@ function hideNums(v){if(!UX.HIDE)return;var a=A();if(a.tab!=='org')return;
   roots.forEach(function(r){var w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT),n,L=[];while((n=w.nextNode()))L.push(n);
     L.forEach(function(t){if(/\d/.test(t.nodeValue))t.nodeValue=t.nodeValue.replace(/\d[\d,.]*/g,'•••');});});}
 
+/* ---------- أسماء بطاقة المباراة كاملة: الطويل يصغر خطه، وإذا ما كفّى ينزل سطر ثاني ---------- */
+function fitName(sp){sp.classList.remove('lng');sp.classList.add('msr');var o=sp.scrollWidth>sp.clientWidth;sp.classList.remove('msr');sp.classList.toggle('lng',o);}
+function fitNames(z){if(z.clientWidth)$$('span',z).forEach(fitName);}
+// المراقب يغطي الملعب المخفي أول ما يظهر وتغيّر مقاس الشاشة
+var nmRO=window.ResizeObserver&&new ResizeObserver(function(L){L.forEach(function(e){var w=e.contentRect.width;if(w&&e.target._w!==w){e.target._w=w;fitNames(e.target);}});});
+function names(v){if(nmRO)nmRO.disconnect();$$('.nmz',v).forEach(function(z){if(nmRO)nmRO.observe(z);else fitNames(z);});}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){$$('.nmz').forEach(fitNames);});
+
 /* ---------- بعد كل رسم ---------- */
 X.after=function(tab){var v=document.getElementById('v-'+tab);if(!v)return;
-  syncSeg(v);if(tab==='play')courts(v);layout(v,tab);hideNums(v);
+  syncSeg(v);if(tab==='play'){courts(v);names(v);}layout(v,tab);hideNums(v);
   var b=$('#tabs [data-t=org]'),n=A().unpaid,bd=b&&$('.badge',b);if(b){if(n>0){if(!bd){bd=mk('span','badge');b.append(bd);}bd.textContent=n;}else if(bd)bd.remove();}
   UX.fitLater();};
 addEventListener('resize',function(){var w=innerWidth>=760;if(w!==wideNow){wideNow=w;A().render();}});

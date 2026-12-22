@@ -72,7 +72,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--tint);outline-o
 .duel{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;padding-bottom:4px}
 .side{display:flex;flex-direction:column;gap:8px;text-align:center}
 .nmz{display:flex;flex-direction:column;font-weight:700;font-size:17px;line-height:1.3;min-height:44px;justify-content:center}
-.nmz span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nmz{gap:5px}
+.nmz span{line-height:1.25;overflow-wrap:break-word;text-wrap:balance}
+.nmz span.lng{font-size:15px}
+.nmz span.msr{white-space:nowrap}.nmz span.msr .stx{display:none}
 .nmz i{font-style:normal}
 .side .sc{width:100%;min-height:52px;font-size:24px}
 .vsx{font-size:13px;color:var(--sub);padding-bottom:16px}
@@ -142,7 +145,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--tint);outline-o
 .przr .rk{flex:none}
 .przr .tin{flex:1;width:auto}
 .stx{display:block;font-size:12px;font-weight:400;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nmz .sbn{color:var(--orange)}
+.nmz .sbn{color:var(--orange)}.nmz .stx{white-space:normal;overflow:visible}
 .prz{font-size:13px;font-weight:700;color:var(--tint);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:0 6px;background:var(--fill);color:var(--sub);margin-inline-start:6px;vertical-align:middle}
 .tag.out{background:var(--bad);color:var(--on-bad)}
@@ -256,7 +259,7 @@ body.tabtop .undo{bottom:24px}
 .mdots{display:flex;justify-content:center;gap:6px;padding:2px 0 6px}
 .mdots i{width:7px;height:7px;border-radius:50%;background:var(--fill2)}
 .mdots i.ok{background:var(--inc)}.mdots i.cur{box-shadow:0 0 0 2px var(--acc)}
-@media (min-width:760px){.rnd .mts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.rnd .mts .mt{border-top:.5px solid var(--sep)}}
+@media (min-width:760px){.rnd .mts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}.rnd .mts .mt{border-top:.5px solid var(--sep)}}
 /* رسائل اللاعبين: لاعب في كل مرة */
 .pmnav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 10px}
 
