@@ -348,7 +348,7 @@ function scoreBtns(s,ri,mi,ti){const k=ri+'_'+mi,sc=drafts[k]||s.scores[k],v=sc&
   const cls=v==null?'':(o!=null&&v>o?'win':'v');return `<button class="sc ${cls}" data-pick="${k}" data-i="${ti}" aria-label="نقاط الفريق">${v==null?'—':v}</button>`}
 const side=(s,t,ri)=>t.map(id=>{const sb=subOf(s,ri,id);return sb?`<span class="sbn">${esc(sb.n)}<i class="stx">بدل ${esc(nm(s,id))}</i></span>`:`<span>${esc(nm(s,id))}</span>`}).join('');
 function matchHTML(s,ri){const r=s.schedule[ri];return r.m.map((m,mi)=>`<div class="mt"><div class="ct">ملعب ${mi+1}</div>
-  <div class="duel"><div class="side"><div class="nmz">${side(s,m[0],ri)}</div>${scoreBtns(s,ri,mi,0)}</div><div class="vsx">ضد</div><div class="side"><div class="nmz">${side(s,m[1],ri)}</div>${scoreBtns(s,ri,mi,1)}</div></div></div>`).join('')+(r.rest.length?`<div class="rest">راحة: ${r.rest.map(id=>esc(nm(s,id))).join('، ')}</div>`:'')}
+  <div class="duel"><div class="side"><div class="nmz">${side(s,m[0],ri)}</div>${scoreBtns(s,ri,mi,0)}</div><div class="vsx">ضد</div><div class="side"><div class="nmz">${side(s,m[1],ri)}</div>${scoreBtns(s,ri,mi,1)}</div></div>${inStrip(s,ri,mi)}</div>`).join('')+(r.rest.length?`<div class="rest">راحة: ${r.rest.map(id=>esc(nm(s,id))).join('، ')}</div>`:'')}
 /* ترتيب مختصر تحت تقدم الجولة: الآيباد والماك بس (app.css يخفيه بالجوال) */
 function sideRank(s){const {arr,eq}=rankFor(s),any=arr.some(o=>o.mp);
   return `<div class="sh srank"><span>الترتيب</span>${any?`<span>${arr[0].team?'فوز':eq?unitW(fmtOf(s),2):'معدل'}</span>`:''}</div><div class="grp srank">${any?arr.map((o,i)=>`<div class="rw"><span class="rk ${i<2&&o.mp?'k'+(i+1):''}">${i+1}</span><span class="gr">${enb(s,o)}</span><b class="big">${o.team?o.w:eq?o.pts:o.avg.toFixed(1)}</b></div>`).join(''):'<div class="pend">يطلع بعد ما تحفظ أول جولة.</div>'}</div>`}
@@ -1358,7 +1358,7 @@ const vwNet={ok:null,busy:false};
 const rnd=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return [...a].map(x=>x.toString(16).padStart(2,'0')).join('')};
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()}
 const vwLink=c=>VIEW_HOME+'?w='+c;
-function vwPub(s){if(!s)return '{"gone":1}\u0001{}';const D={},drafts=drOf(s);if(!s.done)Object.keys(drafts).forEach(k=>{if(!s.scores[k]&&drafts[k])D[k]=drafts[k]});return pubS(s)+'\u0001'+JSON.stringify(D)}
+function vwPub(s){if(!s)return '{"gone":1}\u0001{}';const D={},drafts=drOf(s);if(!s.done)Object.keys(drafts).forEach(k=>{if(!s.scores[k]&&drafts[k])D[k]=drafts[k]});return pubS(s).slice(0,-1)+(VW&&VW.ic?`,"_in":"${VW.ic}","_rj":${JSON.stringify(VW.rj||{})}`:'')+'}\u0001'+JSON.stringify(D)}
 async function vwWrite(s,first){const [S,D]=vwPub(s).split('\u0001'),nx=rnd(16),f={s:fsStr(S),d:fsStr(D),t:fsStr(Date.now()),h:fsStr(await sha(nx))},paths=['s','d','t','h'];
   if(!first){f.x=fsStr(VW.cur);paths.push('x')}
   VW.pend=nx;vwSave();
@@ -1374,8 +1374,28 @@ async function vwTick(){if(!VW||vwNet.busy||!VWB())return;let s=allSessions.find
   else{if(!VW.gid||!VW.made){VW=null;vwSave();return}s=openS().find(x=>(x.gid||'g1')===VW.gid)||null;if(s){VW.sid=s.id;vwSave()}}
   if(VW.made&&vwPub(s)===VW.last)return; // يبقى مربوط بعد الإنهاء: «تراجع» وتعديل النتيجة يوصلون للاعبين
   vwNet.busy=true;try{if(!VW.made){if(await vwWrite(s,true)){VW.made=1;vwSave()}}else await vwWrite(s,false);vwNet.ok=true}catch(e){vwNet.ok=false}vwNet.busy=false}
+/* ---------- نتايج يرسلها اللاعبين من «أنا» ----------
+   صندوق مستقل t/{كود} (نفس قواعد الربط)، كوده ينرسل مع رابط العرض في _in. كل فريق له خانة k{جولة}_{مباراة}_{فريق}.
+   اللي فيه مجرد اقتراح: ما يدخل النتايج إلا إذا المنظّم ضغط «اعتمد»، ونتيجة المنظّم أو أحمد دايم تغلب. */
+let INB={},inBusy=false;
+const inOK=s=>s&&fmtOf(s).count==='pts';
+function inRead(s,g){const o={};Object.entries(g).forEach(([f,raw])=>{const x=/^k(\d+)_(\d+)_([01])$/.exec(f);if(!x)return;let e;try{e=JSON.parse(raw)}catch(_){return}
+    const v=e&&e.v;if(!Array.isArray(v)||v.length!==2||!v.every(n=>Number.isInteger(n)&&n>=0)||v[0]+v[1]!==s.points||e.s!==s.id||e.m!==msig(s,x[1]+'_'+x[2])||!Number.isFinite(e.t)||(VW.hd||{})[f]===e.t)return;o[f]={v,t:e.t}});return o}
+async function inTick(){if(!VW||!VW.made||inBusy||!SYB()||document.visibilityState!=='visible')return;const s=allSessions.find(x=>x.id===VW.sid);if(!inOK(s)||s.done)return;inBusy=true;
+  try{if(!VW.ic){const c=String(Math.floor(1e5+Math.random()*9e5)),q=await fetch(SYB()+c+'?updateMask.fieldPaths=s&currentDocument.exists=false',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{s:fsStr('')}})});if(q.ok&&VW){VW.ic=c;vwSave()}}
+    else{const doc=await fsGet(VW.ic),N=doc&&VW?inRead(s,doc.g):{};if(JSON.stringify(N)!==JSON.stringify(INB)){const nw=Object.keys(N).some(f=>!INB[f]||INB[f].t!==N[f].t);INB=N;safeRender();if(nw&&tab!=='play')toast('وصلت نتيجة من لاعب، تلقاها في «اللعب»')}}}catch(e){}
+  inBusy=false}
+const inTxt=(s,ri,m,v)=>{const w=v[0]>v[1]?0:1,T=t=>esc(t.map(id=>pn(s,ri,id)).join(' و'));return v[0]===v[1]?`تعادل <bdi>${v[0]}–${v[1]}</bdi>`:`فوز ${T(m[w])} <bdi>${v[w]}–${v[1-w]}</bdi>`};
+function inStrip(s,ri,mi){if(GUEST||!VW||VW.sid!==s.id)return '';const k=ri+'_'+mi,c=drafts[k]||s.scores[k];if(c&&c[0]!=null&&c[1]!=null)return '';
+  const m=s.schedule[ri].m[mi],L=[0,1].map(t=>['k'+k+'_'+t,INB['k'+k+'_'+t],t]).filter(x=>x[1]);if(!L.length)return '';
+  const row=(f,who,v)=>`<div class="insub"><span><i>${who}</i><b>${inTxt(s,ri,m,v)}</b></span><button class="ok" data-inok="${f}">اعتمد</button><button data-inno="${f}">رفض</button></div>`;
+  if(L.length===2&&L[0][1].v[0]===L[1][1].v[0])return row(L[0][0],'الفريقين أرسلوا نفس النتيجة',L[0][1].v);
+  return (L.length===2?'<p class="indif">كل فريق أرسل نتيجة مختلفة، اعتمد الصحيحة</p>':'')+L.map(([f,e,t])=>row(f,'من فريق '+esc(m[t].map(id=>pn(s,ri,id)).join(' و')),e.v)).join('')}
+if(!GUEST){setInterval(inTick,4000);document.addEventListener('click',e=>{const b=e.target.closest('[data-inok],[data-inno]');if(!b||!VW)return;const s=active(),f=b.dataset.inok||b.dataset.inno,x=INB[f];if(!s||!x||VW.sid!==s.id)return;
+  const k=f.slice(1,-2),o=f.slice(0,-1)+(1-f.slice(-1)),y=INB[o],ok=!!b.dataset.inok,hd=VW.hd=VW.hd||{},rj=VW.rj=VW.rj||{};
+  const both=ok||(y&&y.v[0]===x.v[0]);hd[f]=x.t;if(!ok)rj[f]=x.t;if(y&&both){hd[o]=y.t;if(!ok)rj[o]=y.t;delete INB[o]}delete INB[f];if(ok)drafts[k]=x.v.slice();vwSave();render();toast(ok?'انحطت النتيجة':'انرفضت النتيجة')})}
 function vwSheet(){const s=active();if(!s)return;vwTick();const on=VW&&VW.sid===s.id,T=isT(s);
-  if(!on){openSheet(`<h4>رابط العرض للاعبين</h4><p>رابط يفتحه أي أحد من جواله أو على تابلت: يختار اسمه ويشوف ملعبه ومبارياته ومركزه، ومعها كل الجولات والترتيب. يتحدث تلقائياً.</p><p class="sm mute">ما يقدر يعدّل شي. وما يوصله إلا الأسماء والنتايج لهذي ${T?'البطولة':'الجلسة'} بس: لا جوالات، ولا تسجيل ودفع، ولا السجل.</p><div class="ract"><button class="btn pri" id="vwstart">أنشئ الرابط</button><button class="btn sec" data-close="1">إغلاق</button></div>`);return}
+  if(!on){openSheet(`<h4>رابط العرض للاعبين</h4><p>رابط يفتحه أي أحد من جواله أو على تابلت: يختار اسمه ويشوف ملعبه ومبارياته ومركزه، ومعها كل الجولات والترتيب. يتحدث تلقائياً.</p><p class="sm mute">يقدر يرسل نتيجة مباراته، وما تنحسب إلا إذا اعتمدتها أنت. وما يوصله إلا الأسماء والنتايج لهذي ${T?'البطولة':'الجلسة'} بس: لا جوالات، ولا تسجيل ودفع، ولا السجل.</p><div class="ract"><button class="btn pri" id="vwstart">أنشئ الرابط</button><button class="btn sec" data-close="1">إغلاق</button></div>`);return}
   const L=vwLink(VW.code);
   openSheet(`<h4>رابط العرض للاعبين</h4><div class="sycode" dir="ltr" style="font-size:17px;letter-spacing:0">${esc(L.replace('https://',''))}</div><p class="sm mute">${vwNet.ok===false?'ما فيه نت الحين، بيتحدث لما يرجع.':VW.made?'شغّال · يتحدث تلقائياً':'جاري التجهيز…'}</p><div class="grp">
   <button class="rw orow" id="vwshare"><span class="gr">أرسله للقروب<div class="sm">واتساب أو أي تطبيق</div></span><span class="chev">‹</span></button>
@@ -1404,13 +1424,28 @@ const meVs=x=>`${x.mate.length?'مع '+esc(x.mate.join(' و'))+' ':''}ضد ${esc
 const meAt=x=>`الجولة ${x.ri+1} · ملعب&nbsp;${x.mi+1}`;
 const meRes=sc=>sc[0]>sc[1]?['فوز','w']:sc[0]<sc[1]?['خسارة','l']:['تعادل','d'];
 const meGame=s=>isT(s)?'البطولة':'الجلسة';
-function meHero(s,me,X,ord){const R=total(s),open=s.schedule.length<R,card=(k,b,foot)=>`<div class="mecd"><div class="mek">${k}</div>${b}${foot?`<div class="mef">${foot}</div>`:''}</div>`,H=t=>`<div class="meh">${t}</div>`;
+/* إرسال نتيجة مباراتي للمنظّم */
+const LMS='padel-me-sent';let MS={};if(VIEWC)try{MS=JSON.parse(localStorage.getItem(LMS)||'{}');if(MS.c!==VIEWC)MS={c:VIEWC}}catch(e){MS={c:VIEWC}}
+const msF=x=>`k${x.ri}_${x.mi}_${x.ti}`;
+const msGet=(s,x)=>{const e=MS[msF(x)];return e&&e.s===s.id&&e.m===msig(s,x.ri+'_'+x.mi)?e:null};
+function meSend(s,x){if(!s._in||!inOK(s))return '';const e=msGet(s,x),no=e&&(s._rj||{})[msF(x)]===e.t;
+  return `<div class="mesnd">${e?`<p>${no?`المنظّم ما اعتمد <bdi>${e.v[x.ti]}–${e.v[1-x.ti]}</bdi>، تأكد منها وأرسلها مرة ثانية`:`أرسلت <bdi>${e.v[x.ti]}–${e.v[1-x.ti]}</bdi>، ننتظر المنظّم يعتمدها`}</p>`:''}<button class="btn" data-msopen="${x.ri}">${e?no?'أرسل النتيجة من جديد':'عدّل النتيجة':'خلصتوا؟ أرسل النتيجة'}</button></div>`}
+function msSheet(s,x,v){const us=x.mate.length?'أنت و'+esc(x.mate.join(' و')):'أنت',op=esc(x.opp.join(' و'));
+  if(v==null)openSheet(`<h4>نتيجة مباراتك</h4><p>كم نقطة جبتوا ${us}؟ نقاط الخصم تتعبى تلقائياً.</p><div class="nums">${Array.from({length:s.points+1},(_,n)=>`<button data-msv="${n}" data-r="${x.ri}">${n}</button>`).join('')}</div>`);
+  else openSheet(`<h4>تأكد من النتيجة</h4><div class="grp" style="margin-top:12px"><div class="rw"><span class="gr">${us}</span><b class="big">${v}</b></div><div class="rw"><span class="gr">${op}</span><b class="big">${s.points-v}</b></div></div><p class="sm mute" style="margin-top:10px">توصل للمنظّم، وتنحسب بعد ما يعتمدها.</p><div class="ract"><button class="btn pri" id="mssend" data-v="${v}" data-r="${x.ri}">أرسل</button><button class="btn sec" data-msopen="${x.ri}">تغيير</button></div>`)}
+if(VIEWC)document.addEventListener('click',async e=>{const b=e.target.closest('[data-msopen],[data-msv],#mssend');if(!b)return;const s=active(),me=s&&meNow(s);if(!me)return;const d=b.dataset,x=meRound(s,+(d.msopen||d.r),me);
+  if(x.k!=='play'||x.sc){closeSheet();toast('النتيجة مسجلة عند المنظّم');return}
+  if(d.msopen!=null){msSheet(s,x);return}if(d.msv!=null){msSheet(s,x,+d.msv);return}
+  const u=+d.v,v=x.ti?[s.points-u,u]:[u,s.points-u],E={v,t:Date.now(),m:msig(s,x.ri+'_'+x.mi),s:s.id},f=msF(x);b.disabled=true;b.textContent='يرسل…';
+  try{await fsPatch(s._in,{g:{mapValue:{fields:{[f]:fsStr(JSON.stringify(E))}}}},['g.'+f]);MS[f]=E;try{localStorage.setItem(LMS,JSON.stringify(MS))}catch(_){}closeSheet();render();toast('وصلت للمنظّم')}
+  catch(_){b.disabled=false;b.textContent='أرسل';toast('ما انرسلت، تأكد من النت وجرّب مرة ثانية')}});
+function meHero(s,me,X,ord){const R=total(s),open=s.schedule.length<R,card=(k,b,foot,act)=>`<div class="mecd"><div class="mek">${k}</div>${b}${act||''}${foot?`<div class="mef">${foot}</div>`:''}</div>`,H=t=>`<div class="meh">${t}</div>`;
   if(!ord.length)return card(`خلصت الجولات`,H('ننتظر المنظّم ينهي '+meGame(s)),me.id?'بعدها تطلع بطاقتك هنا.':'');
   const x=X[ord[0]],nx=ord.slice(1).map(i=>X[i]).find(y=>y.k==='play');
   const after=nx?`بعدها: ${meAt(nx)}<br>${meVs(nx)}`:open?'مباراتك الجاية تتحدد حسب الترتيب بعد ما تخلص هذي الجولة.':'';
   const back=nx?`ترجع في الجولة ${nx.ri+1}، ملعب ${nx.mi+1}<br>${meVs(nx)}`:open?after:'خلصت مبارياتك.';
   const kick=`الجولة ${x.ri+1} من ${R}`;
-  if(x.k==='play'&&!x.sc)return card(kick+(x.sub?` · بديل ${esc(nm(s,x.slot))}`:''),`<div class="mect"><span>ملعب</span><b>${x.mi+1}</b></div><div class="mel"><span>معك</span><b>${esc(x.mate.join(' و'))}</b></div><div class="mel"><span>ضد</span><b>${esc(x.opp.join(' و'))}</b></div>`,after||'هذي آخر مباراة لك.');
+  if(x.k==='play'&&!x.sc)return card(kick+(x.sub?` · بديل ${esc(nm(s,x.slot))}`:''),`<div class="mect"><span>ملعب</span><b>${x.mi+1}</b></div><div class="mel"><span>معك</span><b>${esc(x.mate.join(' و'))}</b></div><div class="mel"><span>ضد</span><b>${esc(x.opp.join(' و'))}</b></div>`,after||'هذي آخر مباراة لك.',meSend(s,x));
   if(x.k==='play')return card(kick,H(`خلصت مباراتك <bdi>${x.sc[0]}–${x.sc[1]}</bdi>`),after||'خلصت مبارياتك.');
   if(x.k==='rest')return card(kick,H('ترتاح هالجولة'),back);
   if(x.k==='subbed')return card(kick,H(x.by.w?`${esc(x.by.n)} يكمّل مكانك`:`بديلك ${esc(x.by.n)} يلعب هالجولة`),nx||(open&&!x.by.w)?back:'');

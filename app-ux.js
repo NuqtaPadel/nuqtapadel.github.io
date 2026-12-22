@@ -53,11 +53,12 @@ function courts(v){var r=$$('.rnd',v).filter(function(x){return $('.rhead',x);})
   var pr=mtDone[key];if(pr&&pr[i]===false&&st[i]){var n=-1;for(var j=1;j<mts.length;j++){var k=(i+j)%mts.length;if(!st[k]){n=k;break;}}if(n>=0)i=n;}
   mtDone[key]=st;
   var nav=mk('div','pnav'),pv=mk('button','dsb','→'),nx=mk('button','dsb','←'),t=mk('span','pnt'),dots=mk('div','mdots');pv.type=nx.type='button';pv.setAttribute('aria-label','الملعب السابق');nx.setAttribute('aria-label','الملعب التالي');
-  function show(){mtIdx[key]=i;mts.forEach(function(m,j){m.classList.toggle('mhide',j!==i);});pv.disabled=i===0;nx.disabled=i>=mts.length-1;
+  var wt=mts.map(function(m){return !!$('.insub',m);}),go=mk('button','inother');go.type='button';
+  function show(){mtIdx[key]=i;var w=wt.findIndex(function(x,j){return x&&j!==i;});go.hidden=w<0;go.textContent='وصلت نتيجة من ملعب '+(w+1)+' ‹';go.onclick=function(){i=w;show();};mts.forEach(function(m,j){m.classList.toggle('mhide',j!==i);});pv.disabled=i===0;nx.disabled=i>=mts.length-1;
     var left=st.filter(function(d){return !d;}).length;t.textContent='ملعب '+(i+1)+' من '+mts.length+(left?' · باقي '+left:' · كلها جاهزة ✓');
     dots.replaceChildren.apply(dots,st.map(function(d,j){var e=mk('i',(d?'ok':'')+(j===i?' cur':''));return e;}));}
   pv.onclick=function(){if(i>0){i--;show();}};nx.onclick=function(){if(i<mts.length-1){i++;show();}};
-  nav.append(pv,t,nx);box.before(nav);box.after(dots);show();}
+  nav.append(pv,t,nx);box.before(nav,go);box.after(dots);show();}
 
 /* ---------- الماك والتابلت: الأقسام بأعمدة، وكل عمود يتمرر لحاله ---------- */
 var colScroll={},wideNow=innerWidth>=760;

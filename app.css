@@ -329,3 +329,11 @@ html:not(.viewer) .tabs [data-t=me]{display:none!important}.tabs [data-t=me]{ord
 .chips.ngrid.mech .chip{height:auto;min-height:52px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;padding:6px 8px;font-weight:700}
 
 #demoBtn[hidden]{display:none}
+
+/* نتيجة يرسلها اللاعب: زر في بطاقة «أنا»، وشريط الاعتماد عند المنظّم */
+.mesnd{margin-top:14px}.mesnd p{font-size:15px;line-height:1.5;margin:0 0 8px}.mesnd .btn{background:var(--on-acc);color:var(--acc)}
+.insub{display:flex;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--tint) 10%,transparent);text-align:start}
+.insub span{flex:1;min-width:0;font-size:15px;line-height:1.4;overflow-wrap:anywhere}.insub i{display:block;font-style:normal;font-size:13px;opacity:.7}
+.insub button{flex:none;min-height:44px;padding:0 12px;border-radius:10px;font-weight:700;font-size:15px;color:var(--tint)}.insub .ok{background:var(--tint);color:var(--onT)}
+.indif{margin:10px 4px 0;font-size:14px;font-weight:700}
+.inother{display:block;width:calc(100% - 32px);min-height:44px;margin:8px 16px 0;border-radius:12px;font-size:15px;font-weight:700;color:var(--tint);background:color-mix(in srgb,var(--tint) 10%,transparent)}.inother[hidden]{display:none}
