@@ -181,6 +181,25 @@ a.rw{color:var(--tint);text-decoration:none;font-weight:700}
 .ppv .shimg{width:auto;max-width:100%;max-height:52vh;border-radius:8px}
 .ppv.sm2 .shimg{max-height:56vh}
 .ppv.multi{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;justify-content:flex-start}.ppv.multi .shimg{flex:0 0 auto;max-height:50vh;max-width:80%;scroll-snap-align:center}
+/* تحريك صورة الفائز والجماعية وتكبيرها */
+.phw{position:relative;line-height:0}.phw canvas{display:block;width:auto;max-width:100%;max-height:50vh;border-radius:8px}
+.phit{position:absolute;inset:0 0 auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.phit:active{cursor:grabbing}
+.phz{display:flex;gap:8px;margin-top:12px}.phz button{flex:0 0 56px;min-height:44px;border-radius:12px;background:var(--fill);color:var(--tint);font-weight:700;font-size:22px}.phz button:last-child{flex:1;font-size:16px}
+/* كل صور البطولة في صفحة وحدة */
+.gal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;margin-top:12px}
+@media (min-width:760px){.gal{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.gt{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.gti{position:relative;display:block;width:100%;padding:0;border-radius:10px;overflow:hidden;background:var(--fill);aspect-ratio:9/16}.gti.post{aspect-ratio:4/5}
+.gti canvas{display:block;width:100%;height:100%}
+.gti[aria-pressed=true]{box-shadow:0 0 0 3px var(--acc)}.gti[aria-pressed=false] .gth{opacity:.55}
+.gth{display:block;height:100%}
+.gck{position:absolute;top:6px;left:6px;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:15px;font-weight:700;color:transparent;border:2px solid #fff;background:rgba(0,0,0,.3)}
+.gti[aria-pressed=true] .gck{background:var(--acc);color:var(--on-acc)}
+.gadd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px;text-align:center;font-size:14px;color:var(--tint);font-weight:700;cursor:pointer;background:none;border:1.5px dashed var(--muted)}.gadd b{font-size:30px;line-height:1}.gadd input{position:absolute;opacity:0;width:1px;height:1px}
+.gtn{font-size:15px;font-weight:700;text-align:center;overflow-wrap:anywhere;line-height:1.3}
+.gto{width:100%;min-height:40px;border-radius:12px;background:var(--fill);color:var(--tint);font-size:15px;font-weight:700;margin-top:auto}
+.galbar{position:sticky;margin-inline:-4px;padding-inline:4px!important;bottom:calc(66px + env(safe-area-inset-bottom));z-index:5;margin-top:18px;padding:8px 0;background:var(--bg)}.galbar .btn{margin:0}
+@media (min-width:1000px){.galbar{bottom:0}}
 .ppbox{padding:4px 0}
 .ppg{padding:10px 14px 4px}.ppg+.ppg{border-top:.5px solid var(--sep)}
 .ppl{font-size:13px;color:var(--sub);margin-bottom:8px}
