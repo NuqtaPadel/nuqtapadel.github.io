@@ -64,17 +64,22 @@ function pageKey(){var a=A();return a.tab+'|'+(a.orgPage||'');}
 document.addEventListener('scroll',function(e){var c=e.target;if(!c.classList||!c.classList.contains('col'))return;var k=c.dataset.k;if(!k)return;(colScroll[k]=colScroll[k]||{})[c.dataset.i]=c.scrollTop;},true);
 function sections(v){var secs=[],cur=null;
   [].slice.call(v.children).forEach(function(el){var isH=el.classList.contains('sh');
-    if(!cur||(isH&&cur.hasH)){cur={els:[],hasH:false};secs.push(cur);}if(isH)cur.hasH=true;cur.els.push(el);});
+    if(!cur||(isH&&cur.hasH)||el.classList.contains('sact')){cur={els:[],hasH:false};secs.push(cur);}if(isH)cur.hasH=true;cur.els.push(el);});
   return secs;}
 function layout(v,tab){
   if(tab==='org'&&!A().orgPage)orgTrim(v);
   if(innerWidth<760)return;
   var secs=sections(v);if(secs.length<2)return;
   var n=innerWidth>=1000?3:2;if(tab==='board'||(tab==='play'&&!$('.rnd',v)))n=2;n=Math.min(n,secs.length);
+  // اللعب: يمين التقدم والترتيب، ثم الجولة الحالية، ثم الباقي والأزرار
+  var live=tab==='play'&&$('.sact,.srank',v);
+  if(live){var has=function(s,q){return s.els.some(function(e){return e.matches(q);});};
+    secs.forEach(function(s,i){s.c=i===0||has(s,'.srank')?0:has(s,'.pager')?1:2;});
+    if(!secs.some(function(s){return s.c===1;})||!secs.some(function(s){return s.c===2;})||n<3){n=2;secs.forEach(function(s){if(s.c>1)s.c=1;});}}
   var hs=secs.map(function(s){return s.els.reduce(function(a,e){return a+(e.offsetHeight||0)+24;},0);}),H=hs.reduce(function(a,b){return a+b;},0);
-  var grid=mk('div','pgrid'+(n===3?' g3':'')),cols=[];for(var c=0;c<n;c++){var col=mk('div','col');col.dataset.i=c;col.dataset.k=pageKey();cols.push(col);grid.append(col);}
+  var grid=mk('div','pgrid'+(n===3?' g3':'')+(live?' live':'')),cols=[];for(var c=0;c<n;c++){var col=mk('div','col');col.dataset.i=c;col.dataset.k=pageKey();cols.push(col);grid.append(col);}
   var c2=0,acc=0;secs.forEach(function(s,i){var left=secs.length-i,colsLeft=n-c2;
-    if(c2<n-1&&cols[c2].children.length&&(left<=colsLeft-1||acc+hs[i]/2>H*(c2+1)/n))c2++;
+    if(live)c2=s.c;else if(c2<n-1&&cols[c2].children.length&&(left<=colsLeft-1||acc+hs[i]/2>H*(c2+1)/n))c2++;
     var w=mk('div','sec');s.els.forEach(function(e){w.append(e);});cols[c2].append(w);acc+=hs[i];});
   v.append(grid);
   var saved=colScroll[pageKey()];UX.fit();if(saved)cols.forEach(function(c,i){if(saved[i])c.scrollTop=saved[i];});}

@@ -14,7 +14,6 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--tint);outline-o
 .sh{display:flex;justify-content:space-between;align-items:flex-end;font-size:13px;color:var(--sub);margin:24px 4px 7px}
 .sh button{min-height:28px;font-size:15px;color:var(--tint);font-weight:700}
 .shb{display:flex;align-items:center;gap:6px}
-.sh .more{min-width:40px;min-height:32px;border-radius:99px;background:var(--fill);font-size:20px;line-height:1;padding:0 8px}
 .grp{background:var(--card);border-radius:12px;overflow:hidden}
 .rw{display:flex;align-items:center;gap:12px;min-height:50px;padding:8px 16px;position:relative}
 .rw+.rw::before{content:"";position:absolute;top:0;inset-inline:16px 0;border-top:.5px solid var(--sep)}
@@ -140,6 +139,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--tint);outline-o
 .ptiles .chip[aria-pressed=true]{background:var(--inc);color:var(--panel)}
 .pend{padding:14px 16px;color:var(--sub);font-size:15px}
 .kseg{margin-top:14px}
+/* أزرار الجلسة آخر صفحة اللعب */
+.sact{margin-top:22px;display:grid;gap:8px}
+.sact>div{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.sact .btn{margin:0;padding:4px 6px;font-size:16px;line-height:1.25}
+.sact .syon{color:var(--inc)}
+/* الترتيب المختصر: مخفي بالجوال (وبالجوال وهو بالعرض) */
+.srank{display:none}
+.srank .rw{min-height:42px;padding-block:5px}
+@media (min-width:760px) and (min-height:500px){.sh.srank{display:flex}.grp.srank{display:block}}
 .tin{width:150px;height:36px;border-radius:9px;border:0;background:var(--fill);padding:0 10px;font-size:16px;text-align:start}
 .tin[type=time]{width:120px;text-align:center}
 .przr .rk{flex:none}
@@ -230,6 +238,7 @@ main{max-width:720px;margin:0 auto;padding:0 2px}
 .pgrid>.col>.sec:first-child>.seg:first-child{margin-top:6px}
 .pgrid{margin-top:6px}
 body.fit .pgrid>.col{padding-inline:2px}
+@media (min-width:760px){.pgrid.live:not(.g3){grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}}
 .col>.sec>.chips.ngrid{grid-template-columns:repeat(4,minmax(0,1fr))}
 
 /* الشريط السفلي */
@@ -283,7 +292,7 @@ body.hideamt input[inputmode=tel]{-webkit-text-security:disc;filter:blur(4px)}
 /* الهيدر فوق ظل .subt (الظل يغطي منطقة الشريط العلوي بالآيفون) */
 .hdr{position:relative;z-index:7}
 /* ربط جوالين */
-html.guest .tabs [data-t=hist],html.guest .tabs [data-t=org],html.guest #smenu,html.guest #subbtn,html.guest #editp,html.guest #finish,html.guest [data-save],html.guest [data-focus],html.guest #demoBtn,html.guest #gsel{display:none!important}
+html.guest .tabs [data-t=hist],html.guest .tabs [data-t=org],html.guest #subbtn,html.guest #editp,html.guest .sact,html.guest [data-save],html.guest [data-focus],html.guest #demoBtn,html.guest #gsel{display:none!important}
 html.viewer .sc{pointer-events:none}html.viewer #tgo{display:none!important}
 .sydot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--sub);margin-inline-end:8px;vertical-align:middle}
 .sydot.on{background:var(--inc)}.sydot.off{background:var(--orange)}
