@@ -115,7 +115,7 @@ addEventListener('resize',function(){var w=innerWidth>=760;if(w!==wideNow){wideN
 /* ---------- «تراجع» لكل حفظ/تعديل/حذف ---------- */
 var undoByApp=false,lastToast=null,pend=null,pendT=0;
 X.toasted=function(t,u){lastToast=t;if(u)undoByApp=true;};
-function pre(e){var a=A();if(!a||a.db)return;var t=e.target;
+function pre(e){var a=A();if(!a||a.db||a.GUEST)return;var t=e.target;
   if(e.type==='click'){var b=t.closest&&t.closest('button,label');if(!b||b.closest('#undo,#tabs,.hb,.undo,.pnav,.pmnav,.shx,.thg,.seg'))return;}
   try{pend={s:a.snap(),n:0};}catch(x){pend=null;return;}undoByApp=false;lastToast=null;clearTimeout(pendT);pendT=setTimeout(check,350);}
 function check(){var p=pend;if(!p)return;if(undoByApp){pend=null;return;}var now=A().snap();
@@ -165,7 +165,7 @@ sheet.addEventListener('click',function(e){var b=e.target.closest('[data-sx]');i
 ['play','board','hist','org'].forEach(function(t,i){UX.keys['Digit'+(i+1)]=function(){var b=$('#tabs [data-t='+t+']');if(b)b.click();};});
 UX.keys.KeyN=function(){var v=$('.page:not([hidden])'),b=v&&($('.chip.nadd',v)||$('#addtile',v)||$('#rgaddtile',v));if(b)b.click();else A().go('org','reg');};
 addEventListener('keydown',function(e){if(e.key==='Escape'&&bg.classList.contains('on')){e.preventDefault();closeSheet();}});
-$$('#tabs [data-t]').forEach(function(b,i){var s=$('span',b);b.title=(s?s.textContent:'')+' (اختصار '+(i+1)+')';});
+$$('#tabs [data-t]').forEach(function(b,i){var s=$('span',b);b.title=(s?s.textContent:'')+(i<4?' (اختصار '+(i+1)+')':'');});
 
 /* ---------- التشغيل ---------- */
 var g=UX.themeGet();UX.themeApply(g.t,g.m);document.body.classList.toggle('hideamt',UX.HIDE);

@@ -34,6 +34,7 @@
 <section id="v-board" class="page" data-pg="board" hidden></section>
 <section id="v-org" class="page" data-pg="org" hidden></section>
 <section id="v-hist" class="page" data-pg="hist" hidden></section>
+<section id="v-me" class="page" data-pg="me" hidden></section>
 </main>
 </div>
 
@@ -42,6 +43,7 @@
 <button role="tab" data-t="board" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 21V9h6v12M3 21v-7h6M15 21v-9h6v9M2 21h20"/></svg><span>الترتيب</span></button>
 <button role="tab" data-t="hist" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span>السجل</span></button>
 <button role="tab" data-t="org" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l6 4V6L7 10H4z"/><path d="M16.5 9.5a3.5 3.5 0 0 1 0 5M19 7a7 7 0 0 1 0 10"/></svg><span>المنظّم</span></button>
+<button role="tab" data-t="me" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c.8-4.2 3.7-6.5 7.5-6.5s6.7 2.3 7.5 6.5"/></svg><span>أنا</span></button>
 </nav>
 <div class="sheetbg" id="sheetbg"><div class="psh"><button class="shx" id="shx" type="button" aria-label="إغلاق">✕</button><div class="psheet" id="sheet" role="dialog" aria-modal="true"></div></div></div>
 <div class="toast" id="toast" role="status"></div>
@@ -53,7 +55,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
 const clone=o=>JSON.parse(JSON.stringify(o));
-const TITLES={play:'اللعب',board:'الترتيب',hist:'السجل',org:'المنظّم'};
+const TITLES={play:'اللعب',board:'الترتيب',hist:'السجل',org:'المنظّم',me:'أنا'};
 const inClaude=!!(window.claude&&window.claude.use);
 let db=null,mode='wait',sample=null;
 let roster=[],sessions=[],allSessions=[],groups=[],gid=null,tab='play';
@@ -92,6 +94,7 @@ const QS=new URLSearchParams(location.search),VIEWC=(QS.get('w')||'').replace(/\
 const JOIN=VIEWC?null:(()=>{try{const o=JSON.parse(localStorage.getItem('padel-join')||'null');return o&&o.code?o:null}catch(e){return null}})(),GUEST=!!(VIEWC||JOIN);
 if(GUEST)document.documentElement.classList.add('guest');if(VIEWC)document.documentElement.classList.add('viewer');
 const DEMO=!GUEST&&(()=>{try{return localStorage.getItem('padel-demo')==='1'}catch(e){return false}})(),LS=VIEWC?'padel-view-v1':JOIN?'padel-join-v1':DEMO?'padel-demo-v3':'padel-social-v1',LB='padel-lastbackup';
+if(VIEWC)try{if(localStorage.getItem('padel-view-code')!==VIEWC){localStorage.removeItem(LS);localStorage.setItem('padel-view-code',VIEWC)}}catch(e){} // رابط جديد: ما نعرض بطولة الرابط القديم
 function demoData(){const N=['علي','باقر','حسن','حسين','صادق','العباس','جعفر','موسى','رضا','جواد','هادي','مهدي','قاسم','كاظم','عون','محمد'],roster=N.map((n,i)=>({id:'d'+i,name:n,phone:i<3?'0500000000':''}));
   const mk=(k,n,days,done)=>{const ids=roster.slice(0,n).map(p=>p.id),names={};ids.forEach(id=>names[id]=roster.find(p=>p.id===id).name);const c=Math.floor(n/4),t=Date.now()-days*864e5;
     const sch=genSchedule(ids,c,7,120).rounds.map(r=>({m:r.m,rest:r.rest})),scores={};if(done)sch.forEach((r,ri)=>r.m.forEach((m,mi)=>{const a=4+Math.floor(Math.random()*9);scores[ri+'_'+mi]=[a,16-a]}));
@@ -218,13 +221,13 @@ document.addEventListener('visibilitychange',wake);
 function render(){render0();if(window.APPUX)APPUX.after(tab)}
 function render0(){
   document.querySelectorAll('.tabs button').forEach(b=>{b.setAttribute('aria-selected',b.dataset.t===tab);b.classList.toggle('on',b.dataset.t===tab)});
-  ['play','board','hist','org'].forEach(id=>{const v=$('#v-'+id);v.hidden=id!==tab;if(id!==tab)v.innerHTML=''});
+  ['play','board','hist','org','me'].forEach(id=>{const v=$('#v-'+id);v.hidden=id!==tab;if(id!==tab)v.innerHTML=''});
   $('#ttl').textContent=TITLES[tab];$('#bar').textContent=TITLES[tab]+(groups.length?' · '+grp().name:'');const gb=$('#gname');if(gb)gb.textContent=groups.length?grp().name:'الجماعات';{const bn=groups.length&&(grp().brand||{}).name;$('#bname').innerHTML=bn?'<b>'+esc(bn)+'</b>':'بادل <b>سوشل</b>'}
   if(mode==='wait'){$('#v-'+tab).innerHTML='<p class="mute" style="margin:20px 4px">جاري التحميل…</p>';return}
   if(!groups.length){$('#v-'+tab).innerHTML=GUEST?syGuestWait():onboard();return}
-  if(GUEST&&(tab==='hist'||tab==='org')){tab='play';return render0()}
+  if((GUEST&&(tab==='hist'||tab==='org'))||(tab==='me'&&!VIEWC)){tab='play';return render0()}
   if(!GUEST)kindSync();
-  ({play:rPlay,board:rBoard,hist:rHist,org:rOrg})[tab]();
+  ({play:rPlay,board:rBoard,hist:rHist,org:rOrg,me:rMe})[tab]();
   wake();
 }
 const pillBtns=(k,dn,up)=>`<div class="pill"><button data-st="${k}" data-d="-1" aria-label="أقل" ${dn?'disabled':''}>−</button><button data-st="${k}" data-d="1" aria-label="أكثر" ${up?'disabled':''}>+</button></div>`;
@@ -652,10 +655,10 @@ async function drawPost(type,fmt,o={}){
       dot(x+bw-58,y+55,30,SAND);T(String(k),x+bw-58,y+67,{z:34,w:700,col:INK,al:'center'});T(v,x+bw-104,y+68,{z:36,w:700,max:bw-140,min:18})})}]);
     B.push([44,y=>T('مبروك للبطل، وشكراً لكل اللاعبين',W/2,y+34,{z:30,col:sa(.65),al:'center'})]);
   }else if(type==='card'){
-    const {arr}=standings(s),L=arr.filter(x=>x.mp),i=L.findIndex(x=>x.id===o.pid),ob=L[i]||{pts:0,avg:0,w:0,mp:0},rk=i+1;
+    const {arr}=rankFor(s),L=arr.filter(x=>x.mp),i=L.findIndex(x=>x.team?x.team.includes(o.pid):x.id===o.pid),ob=L[i]||{pts:0,avg:0,w:0,mp:0},rk=i+1;
     kick(sName(s));
     B.push([story?130:116,y=>T(nm(s,o.pid),R,y+(story?108:96),{z:story?108:96,w:700,max:CW,min:40})]);
-    const tc=s.done&&isT(s)?tourCount(s,o.pid):0,MS=[[25,'#D4A84B'],[10,LIME],[5,SAND]].find(x=>x[0]===tc),BN=I.name||'نقطة';
+    const tc=s.done&&isT(s)?(VIEWC?(s._tc||{})[o.pid]||0:tourCount(s,o.pid)):0,MS=[[25,'#D4A84B'],[10,LIME],[5,SAND]].find(x=>x[0]===tc),BN=I.name||'نقطة';
     if(MS){const mh=story?250:210;B.push([mh,y=>{const col=MS[1],h=mh,w=h*.74,x0=R-w,lw=Math.round(h*.045);g.fillStyle='rgba(255,255,255,.05)';rr(X,y,CW,h,28);g.fill();
       g.strokeStyle=col;g.lineWidth=lw;rr(x0-22+lw/2,y+16+lw/2,w-lw,h-32-lw,h*.09);g.stroke();g.fillStyle=col;g.fillRect(x0-22+lw/2,y+h/2-lw/2,w-lw,lw);
       const cr=h*.2;dot(x0-22+w/2,y+h/2,cr+lw*1.6,INK);dot(x0-22+w/2,y+h/2,cr,col);T(String(tc),x0-22+w/2,y+h/2+cr*.4,{z:Math.round(cr*1.1),w:700,col:INK,al:'center'});
@@ -782,7 +785,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(b.id==='vwbtn'){vwSheet();return}
   if(b.id==='vwstart'){const s=active();if(!s)return;VW={code:String(Math.floor(1e5+Math.random()*9e5)),sid:s.id,cur:null,made:0};vwSave();vwNet.ok=null;vwSheet();await vwTick();if(VW&&VW.made)vwSheet();return}
   if(b.id==='vwcopy'){copyAny(vwLink(VW.code),'تم نسخ الرابط');return}
-  if(b.id==='vwshare'){const s=active(),t=`تابع ${s&&isT(s)?'البطولة':'اللعب'} مباشر: الجولة الحالية، ملعبك، والترتيب 👇\n${vwLink(VW.code)}`;if(navigator.share){try{await navigator.share({text:t})}catch(e){}}else window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');return}
+  if(b.id==='vwshare'){const s=active(),t=`تابع ${s&&isT(s)?'البطولة':'اللعب'} مباشر: اختر اسمك ويطلع لك ملعبك ومبارياتك ومركزك 👇\n${vwLink(VW.code)}`;if(navigator.share){try{await navigator.share({text:t})}catch(e){}}else window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');return}
   if(b.id==='vwstop'){if(d.sure!=='1'){d.sure='1';b.textContent='متأكد؟ الرابط بيوقف يتحدث';return}VW=null;vwSave();closeSheet();toast('وقف رابط العرض');return}
   if(b.id==='syview'){const t=`تابع الترتيب والجولة الجاية مباشرة:\n${syLink('w')}`;if(navigator.share){try{await navigator.share({text:t})}catch(e){}}else copyAny(t,'تم النسخ');return}
   if(b.id==='syjoin'){const c=($('#sycode').value||'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g,'');if(c.length!==6){toast('الكود 6 أرقام');return}try{localStorage.setItem('padel-join',JSON.stringify({code:c,pend:{}}));localStorage.removeItem('padel-join-v1')}catch(e){}location.reload();return}
@@ -1227,7 +1230,8 @@ function fsDecode(doc){const f=(doc&&doc.fields)||{},str=x=>x&&x.stringValue!=nu
 async function fsGet(code){const r=await fetch(SYB()+code,{cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw new Error('get '+r.status);return fsDecode(await r.json())}
 async function fsPatch(code,fields,paths){const q=paths.map(x=>'updateMask.fieldPaths='+encodeURIComponent(x)).join('&');const r=await fetch(SYB()+code+'?'+q,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields})});if(!r.ok)throw new Error('patch '+r.status)}
 const syLink=k=>location.origin+location.pathname+'?'+k+'='+(VIEWC||(JOIN&&JOIN.code)||(SY&&SY.code));
-function pubS(s){const o=clone(s);delete o.reg;delete o.money;const n=Object.assign({},o.names||{});[...new Set([...(o.players||[]),...(o.active||[])])].forEach(id=>{if(!n[id])n[id]=nm(s,id)});o.names=n;const g=groups.find(x=>x.id===(s.gid||'g1'))||grp();o._g=g?g.name:'';try{o._b=((g&&g.brand)||{}).name||ident().name}catch(_){}return JSON.stringify(o)}
+function pubS(s){const o=clone(s);delete o.reg;delete o.money;const n=Object.assign({},o.names||{});[...new Set([...(o.players||[]),...(o.active||[])])].forEach(id=>{if(!n[id])n[id]=nm(s,id)});o.names=n;const g=groups.find(x=>x.id===(s.gid||'g1'))||grp();o._g=g?g.name:'';try{const b=(g&&g.brand)||{},P=PP||(PP=ppLoad());o._b=b.name||ident().name;o._h=b.handle!=null?b.handle:P.handle;o._l=b.tag!=null?b.tag:P.tag}catch(_){}
+  if(s.done&&isT(s)){o._tc={};s.players.forEach(id=>o._tc[id]=allSessions.filter(x=>x.done&&isT(x)&&(x.gid||'g1')===(s.gid||'g1')&&x.created<=s.created&&x.players.includes(id)).length)}return JSON.stringify(o)}
 async function hostTick(){
   const s0=allSessions.find(x=>x.id===SY.sid);if(!s0){SY=null;sySave();return}
   const doc=(await fsGet(SY.code))||{s:'',h:{},a:{},g:{}};
@@ -1259,7 +1263,7 @@ async function guestTick(){
   const D={};Object.entries(doc.h).forEach(([f,raw])=>{try{const e=JSON.parse(raw),k=kf(f);if(!s.scores[k]&&(VIEWC||e.m===msig(s,k)))D[k]=e.v}catch(_){}});
   if(JOIN)Object.entries(JOIN.pend).forEach(([k,e])=>{if(e.m===msig(s,k))D[k]=e.v});
   const sig=doc.s+JSON.stringify(D);if(sig===syLast)return;syLast=sig;
-  const g={id:s.gid||'gj',name:s._g||'البطولة',brand:s._b?{name:s._b}:undefined,roster:Object.entries(s.names||{}).map(([id,name])=>({id,name}))};
+  const g={id:s.gid||'gj',name:s._g||'البطولة',brand:s._b?{name:s._b,handle:s._h,tag:s._l}:undefined,roster:Object.entries(s.names||{}).map(([id,name])=>({id,name}))};
   groups=[g];allSessions=[s];gid=g.id;applyGroup();lsSave();
   drafts=D;syBuilt={};Object.keys(D).forEach(k=>syBuilt[k]=nv(D[k]));safeRender();
 }
@@ -1289,7 +1293,7 @@ const vwNet={ok:null,busy:false};
 const rnd=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return [...a].map(x=>x.toString(16).padStart(2,'0')).join('')};
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()}
 const vwLink=c=>VIEW_HOME+'?w='+c;
-function vwPub(s){const D={},drafts=drOf(s);Object.keys(drafts).forEach(k=>{if(!s.scores[k]&&drafts[k])D[k]=drafts[k]});return pubS(s)+'\u0001'+JSON.stringify(D)}
+function vwPub(s){const D={},drafts=drOf(s);if(!s.done)Object.keys(drafts).forEach(k=>{if(!s.scores[k]&&drafts[k])D[k]=drafts[k]});return pubS(s)+'\u0001'+JSON.stringify(D)}
 async function vwWrite(s,first){const [S,D]=vwPub(s).split('\u0001'),nx=rnd(16),f={s:fsStr(S),d:fsStr(D),t:fsStr(Date.now()),h:fsStr(await sha(nx))},paths=['s','d','t','h'];
   if(!first){f.x=fsStr(VW.cur);paths.push('x')}
   VW.pend=nx;vwSave();
@@ -1300,16 +1304,87 @@ async function vwWrite(s,first){const [S,D]=vwPub(s).split('\u0001'),nx=rnd(16),
   if(r.status===403&&VW.pend&&VW.prev!==VW.pend){VW.prev=VW.pend;VW.cur=VW.pend;VW.pend=null;vwSave()} // الكتابة السابقة وصلت بس الرد ضاع
   throw new Error('view '+r.status)}
 async function vwTick(){if(!VW||vwNet.busy||!VWB())return;const s=allSessions.find(x=>x.id===VW.sid);if(!s){VW=null;vwSave();return}
-  if(VW.made&&vwPub(s)===VW.last){if(s.done){VW=null;vwSave()}return}
-  vwNet.busy=true;try{if(!VW.made){if(await vwWrite(s,true)){VW.made=1;vwSave()}}else await vwWrite(s,false);vwNet.ok=true}catch(e){vwNet.ok=false}vwNet.busy=false;
-  if(VW&&s.done&&VW.last===vwPub(s)){VW=null;vwSave()}}
+  if(VW.made&&vwPub(s)===VW.last)return; // يبقى مربوط بعد الإنهاء: «تراجع» وتعديل النتيجة يوصلون للاعبين
+  vwNet.busy=true;try{if(!VW.made){if(await vwWrite(s,true)){VW.made=1;vwSave()}}else await vwWrite(s,false);vwNet.ok=true}catch(e){vwNet.ok=false}vwNet.busy=false}
 function vwSheet(){const s=active();if(!s)return;const on=VW&&VW.sid===s.id,T=isT(s);
-  if(!on){openSheet(`<h4>رابط العرض للاعبين</h4><p>رابط يفتحه أي أحد من جواله أو على تابلت: يشوف الجولة الحالية، ملعبه، الجولات الجاية، والترتيب. يتحدث تلقائياً.</p><p class="sm mute">ما يقدر يعدّل شي. وما يوصله إلا الأسماء والنتايج لهذي ${T?'البطولة':'الجلسة'} بس: لا جوالات، ولا تسجيل ودفع، ولا السجل.</p><div class="ract"><button class="btn pri" id="vwstart">أنشئ الرابط</button><button class="btn sec" data-close="1">إغلاق</button></div>`);return}
+  if(!on){openSheet(`<h4>رابط العرض للاعبين</h4><p>رابط يفتحه أي أحد من جواله أو على تابلت: يختار اسمه ويشوف ملعبه ومبارياته ومركزه، ومعها كل الجولات والترتيب. يتحدث تلقائياً.</p><p class="sm mute">ما يقدر يعدّل شي. وما يوصله إلا الأسماء والنتايج لهذي ${T?'البطولة':'الجلسة'} بس: لا جوالات، ولا تسجيل ودفع، ولا السجل.</p><div class="ract"><button class="btn pri" id="vwstart">أنشئ الرابط</button><button class="btn sec" data-close="1">إغلاق</button></div>`);return}
   const L=vwLink(VW.code);
   openSheet(`<h4>رابط العرض للاعبين</h4><div class="sycode" dir="ltr" style="font-size:17px;letter-spacing:0">${esc(L.replace('https://',''))}</div><p class="sm mute">${vwNet.ok===false?'ما فيه نت الحين، بيتحدث لما يرجع.':VW.made?'شغّال · يتحدث تلقائياً':'جاري التجهيز…'}</p><div class="grp">
   <button class="rw orow" id="vwshare"><span class="gr">أرسله للقروب<div class="sm">واتساب أو أي تطبيق</div></span><span class="chev">‹</span></button>
   <button class="rw orow" id="vwcopy"><span class="gr">نسخ الرابط</span><span class="chev">‹</span></button></div>
   <button class="btn dng" id="vwstop" style="margin-top:14px">إيقاف الرابط</button><div style="margin-top:10px"><button class="btn sec" data-close="1">إغلاق</button></div>`)}
+/* ---------- «أنا»: صفحة اللاعب في رابط العرض (قراءة فقط) ----------
+   الاسم المختار ينحفظ في جوال اللاعب بس: {c: كود الرابط، id، n} أو بديل {c، n} أو {watch}. */
+const LME='padel-me';
+let ME=null,meCard={};if(VIEWC){try{ME=JSON.parse(localStorage.getItem(LME)||'null')}catch(e){}if(!ME||!ME.watch)tab='me'}
+const meSet=v=>{ME=v;try{if(v)localStorage.setItem(LME,JSON.stringify(v));else localStorage.removeItem(LME)}catch(e){}};
+const mePlayers=s=>[...new Set([...(s.players||[]),...act(s)])];
+function meSubs(s){const own=new Set(mePlayers(s).map(id=>nm(s,id))),o=new Set();Object.values(s.subs||{}).forEach(r=>Object.values(r||{}).forEach(x=>{if(x&&x.n&&!own.has(x.n))o.add(x.n)}));return [...o]}
+/* رابط ثاني (بطولة جديدة): نعرف اللاعب لو رقمه واسمه نفسهم، وإلا يختار من جديد */
+function meNow(s){if(!ME||ME.watch)return null;
+  if(ME.id)return mePlayers(s).includes(ME.id)&&(ME.c===VIEWC||nm(s,ME.id)===ME.n)?{id:ME.id,n:nm(s,ME.id)}:null;
+  return ME.c===VIEWC&&ME.n&&meSubs(s).includes(ME.n)?{id:null,n:ME.n}:null}
+/* وش وضع اللاعب في الجولة: يلعب (بنفسه أو بديل لغيره)، راحة، بديله يلعب، أو مو فيها */
+function meRound(s,ri,me){const r=s.schedule[ri];let own=null,asSub=null,by=null;
+  r.m.forEach((m,mi)=>m.forEach((t,ti)=>t.forEach(id=>{const sb=subOf(s,ri,id),x={ri,mi,ti,slot:id};if(id===me.id){if(sb)by=sb;else own=x}else if(sb&&sb.n===me.n)asSub=Object.assign(x,{sub:true})})));
+  const x=own||asSub;if(x){const m=r.m[x.mi],k=ri+'_'+x.mi,sv=s.scores[k],sc=sv||drafts[k],ok=sc&&[0,1].every(i=>sc[i]!=null&&sc[i]!=='');
+    return Object.assign(x,{k:'play',mate:m[x.ti].filter(id=>id!==x.slot).map(id=>pn(s,ri,id)),opp:m[1-x.ti].map(id=>pn(s,ri,id)),sc:ok?[+sc[x.ti],+sc[1-x.ti]]:null,saved:!!sv})}
+  return by?{k:'subbed',ri,by}:{k:me.id&&r.rest.includes(me.id)?'rest':'none',ri}}
+const cntW=(n,[a,b,c,d])=>n===1?a:n===2?b:n>=3&&n<=10?n+' '+c:n+' '+d;
+const W_PT=['نقطة','نقطتين','نقاط','نقطة'],W_GM=['شوط','شوطين','أشواط','شوط'],W_WIN=['فوز واحد','فوزين','مرات فوز','فوز'],W_RD=['جولة وحدة','جولتين','جولات','جولة'];
+const meVs=x=>`${x.mate.length?'مع '+esc(x.mate.join(' و'))+' ':''}ضد ${esc(x.opp.join(' و'))}`;
+const meAt=x=>`الجولة ${x.ri+1} · ملعب&nbsp;${x.mi+1}`;
+const meRes=sc=>sc[0]>sc[1]?['فوز','w']:sc[0]<sc[1]?['خسارة','l']:['تعادل','d'];
+const meGame=s=>isT(s)?'البطولة':'الجلسة';
+function meHero(s,me,X,ord){const R=total(s),open=s.schedule.length<R,card=(k,b,foot)=>`<div class="mecd"><div class="mek">${k}</div>${b}${foot?`<div class="mef">${foot}</div>`:''}</div>`,H=t=>`<div class="meh">${t}</div>`;
+  if(!ord.length)return card(`خلصت الجولات`,H('ننتظر المنظّم ينهي '+meGame(s)),me.id?'بعدها تطلع بطاقتك هنا.':'');
+  const x=X[ord[0]],nx=ord.slice(1).map(i=>X[i]).find(y=>y.k==='play');
+  const after=nx?`بعدها: ${meAt(nx)}<br>${meVs(nx)}`:open?'مباراتك الجاية تتحدد حسب الترتيب بعد ما تخلص هذي الجولة.':'';
+  const back=nx?`ترجع في الجولة ${nx.ri+1}، ملعب ${nx.mi+1}<br>${meVs(nx)}`:open?after:'خلصت مبارياتك.';
+  const kick=`الجولة ${x.ri+1} من ${R}`;
+  if(x.k==='play'&&!x.sc)return card(kick+(x.sub?` · بديل ${esc(nm(s,x.slot))}`:''),`<div class="mect"><span>ملعب</span><b>${x.mi+1}</b></div><div class="mel"><span>معك</span><b>${esc(x.mate.join(' و'))}</b></div><div class="mel"><span>ضد</span><b>${esc(x.opp.join(' و'))}</b></div>`,after||'هذي آخر مباراة لك.');
+  if(x.k==='play')return card(kick,H(`خلصت مباراتك <bdi>${x.sc[0]}–${x.sc[1]}</bdi>`),after||'خلصت مبارياتك.');
+  if(x.k==='rest')return card(kick,H('ترتاح هالجولة'),back);
+  if(x.k==='subbed')return card(kick,H(x.by.w?`${esc(x.by.n)} يكمّل مكانك`:`بديلك ${esc(x.by.n)} يلعب هالجولة`),nx||(open&&!x.by.w)?back:'');
+  return card(kick,H('ما عندك مباراة هالجولة'),nx?back:'')}
+function meRank(s,me){if(!me.id)return '';const {arr,eq}=rankFor(s),L=arr.filter(o=>o.mp),i=L.findIndex(o=>o.team?o.team.includes(me.id):o.id===me.id),o=L[i];
+  const head=`<div class="sh"><span>${s.done?'مركزي النهائي':'مركزي'}</span></div>`;
+  if(!o)return s.done?'':head+'<div class="grp"><div class="pend">يطلع بعد ما تنحفظ أول مباراة لك.</div></div>';
+  if(o.out)return head+'<div class="grp"><div class="pend">انسحبت من البطولة، ونتايج بديلك ما تنحسب لك.</div></div>';
+  const pts=fmtOf(s).count==='pts',V=x=>x.team?x.w:eq?x.pts:x.avg,gap=(a,b)=>{const d=V(a)-V(b);return o.team&&!eq?'':o.team?(d>0?cntW(d,W_WIN):0):eq?(d>0?cntW(d,pts?W_PT:W_GM):0):(d>=.05?d.toFixed(1)+' بالمعدل':0)};
+  let t='';const up=L[i-1],dn=L[i+1];
+  if(up){const g=gap(up,o),n=esc(ename(s,up));t=g===''?`قدامك ${n}`:g?`بينك وبين ${n} اللي فوقك: <b>${g}</b>`:`متعادل مع ${n} اللي فوقك`}
+  else if(dn&&!dn.out){const g=gap(o,dn),n=esc(ename(s,dn));t=g===''?`وراك ${n}`:g?`متقدم على ${n} بـ <b>${g}</b>`:`متعادل مع ${n}، وأنت فوق بفارق كسر التعادل`}
+  return head+`<div class="stats"><div class="stat"><b>${i+1}</b><span>من ${L.length}</span></div><div class="stat"><b>${o.team||eq?o.pts:o.avg.toFixed(1)}</b><span>${o.team||eq?(pts?'النقاط':'الأشواط'):'معدلك'}</span></div><div class="stat"><b>${o.w}</b><span>فوز من ${o.mp}</span></div></div>${t?`<div class="grp megap"><div class="rw"><span class="gr">${t}</span></div></div>`:''}`}
+function meSched(s,me,X){const L=X.filter(x=>me.id||x.k==='play'),left=total(s)-s.schedule.length,cur=curRound(s);
+  const row=x=>{const now=!s.done&&x.ri===cur;
+    if(x.k!=='play')return `<div class="rw"><span class="rk">${x.ri+1}</span><span class="gr mute">${x.k==='rest'?'راحة':x.k==='subbed'?(roundDone(s,x.ri)?'لعب':'يلعب')+' بدالك '+esc(x.by.n):roundDone(s,x.ri)?'ما لعبت فيها':'مو فيها'}</span>${now?'<span class="tag menow">الحين</span>':''}</div>`;
+    const rs=x.sc&&meRes(x.sc);
+    return `<div class="rw"><span class="rk">${x.ri+1}</span><span class="gr">${x.mate.length?`<b>مع ${esc(x.mate.join(' و'))}</b>`:''}<div class="sm">ضد ${esc(x.opp.join(' و'))} · ملعب&nbsp;${x.mi+1}${x.sub?' · بديل '+esc(nm(s,x.slot)):''}</div></span>${rs?`<span class="mers ${rs[1]}"><b>${x.sc[0]}–${x.sc[1]}</b><i>${x.saved?rs[0]:'مبدئية'}</i></span>`:now?'<span class="tag menow">الحين</span>':''}</div>`};
+  return `<div class="sh"><span>جدولي</span></div><div class="grp">${L.map(row).join('')}${left>0&&!s.done?`<div class="rw"><span class="gr mute">باقي ${cntW(left,W_RD)}، تتركب حسب الترتيب أول بأول.</span></div>`:''}</div>${me.id?'':'<p class="foot">أنت بديل، ونتيجتك تنحسب للاعب الأصلي.</p>'}`}
+function rMe(){const v=$('#v-me'),s=active()||sessions[0];if(!s){v.innerHTML=syGuestWait();return}
+  const me=meNow(s);
+  if(!me){const sb=meSubs(s),chip=(a,n)=>`<button class="chip" ${a}>${esc(n)}</button>`;
+    v.innerHTML=`${syBar()}<div class="mepk"><h2>اختر اسمك</h2><p>يطلع لك ملعبك ومبارياتك ومركزك، وجوالك يتذكرك.</p></div><div class="chips ngrid mech">${mePlayers(s).map(id=>chip(`data-me="${esc(id)}"`,nm(s,id))).join('')}</div>
+    ${sb.length?`<div class="sh"><span>البدلاء</span></div><div class="chips ngrid mech">${sb.map(n=>chip(`data-mesub="${esc(n)}"`,n)).join('')}</div>`:''}
+    <div style="margin-top:18px"><button class="btn sec" id="mewatch">بس أتفرج</button></div>`;return}
+  const X=s.schedule.map((r,i)=>meRound(s,i,me)),n=s.schedule.length,c=curRound(s),ord=c<0?[]:Array.from({length:n},(_,k)=>(c+k)%n).filter(i=>!roundDone(s,i));
+  const ob=me.id&&rankFor(s).arr.find(o=>o.team?o.team.includes(me.id):o.id===me.id),hasCard=s.done&&ob&&ob.mp&&!ob.out;
+  const who=`<div class="mewho"><b>${esc(me.n)}</b><button class="lnk" id="mechg">تغيير الاسم</button></div>`;
+  const cardH=hasCard?`<div class="sh"><span>بطاقتي</span></div><div class="ppv"><img class="shimg" id="mecard" alt="بطاقة ${esc(me.n)}"></div><div style="margin-top:12px"><button class="btn pri" id="meshare">شارك بطاقتك في ستوريك</button></div>`:'';
+  v.innerHTML=who+(s.done?`<div class="mecd"><div class="mek">${esc(sName(s))}</div><div class="meh">خلصت ${meGame(s)}، شكراً على مشاركتك</div></div>`:syBar()+meHero(s,me,X,ord))+meRank(s,me)+cardH+meSched(s,me,X);
+  if(hasCard)meDraw(s,me)}
+/* البطاقة تنرسم مرة وحدة لكل نتيجة، والرسم الجاي للصفحة ياخذها جاهزة */
+async function meDraw(s,me){const key=JSON.stringify([s.id,me.id,me.n,s.scores,s.subs,s.name,s._b,s._h,s._l,s._tc]);
+  if(meCard.key!==key){if(meCard.url)URL.revokeObjectURL(meCard.url);const c=meCard={key};
+    try{c.blob=await drawPost('card','story',{s,pid:me.id});if(c.blob)c.url=URL.createObjectURL(c.blob)}catch(e){console.error(e)}
+    if(meCard!==c){if(c.url)URL.revokeObjectURL(c.url);return}}
+  const im=$('#mecard');if(im&&meCard.url)im.src=meCard.url}
+if(VIEWC)document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,s=active()||sessions[0];
+  if(d.me&&s)meSet({c:VIEWC,id:d.me,n:nm(s,d.me)});else if(d.mesub)meSet({c:VIEWC,n:d.mesub});
+  else if(b.id==='mewatch'){meSet({watch:1});tab='play'}else if(b.id==='mechg')meSet(null);
+  else if(b.id==='meshare'){if(meCard.blob)shareBlob(meCard.blob,'nuqta-card.png');else toast('البطاقة تتجهز، جرّب بعد ثانية');return}else return;
+  render();window.scrollTo(0,0)});
 function syStart(){const s=active();if(!s)return;const c=String(Math.floor(1e5+Math.random()*9e5));SY={code:c,sid:s.id,seen:{},adopted:{},ack:{}};sySave();syNet.ok=null;sySheet();render();syTick()}
 function syStop(){SY=null;sySave()}
 function syLeave(){try{localStorage.removeItem('padel-join');localStorage.removeItem('padel-join-v1')}catch(e){}location.href=location.pathname}
