@@ -272,6 +272,15 @@ html.noscr body.tabtop .undo{bottom:auto;top:8px} /* ورقة مفتوحة: فو
 @media (min-width:760px){.rnd .mts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}.rnd .mts .mt{border-top:.5px solid var(--sep)}}
 /* رسائل اللاعبين: لاعب في كل مرة */
 .pmnav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 10px}
+.pmact{margin-top:12px}
+/* الأزرار ثابتة تحت: النص يصغر أول، وبعده الأسماء، وكل واحد يتمرر داخله. الشاشة القصيرة جدًا (جوال بالعرض) تتمرر كلها */
+@media (min-height:540px){
+  .psheet:has(>#pmtxt){display:flex;flex-direction:column;max-height:min(88dvh,820px)}
+  .psheet:has(>#pmtxt)>*{flex:none}
+  .psheet>#pmtxt{flex:0 1000 auto;min-height:110px;max-height:none;overscroll-behavior:contain}
+  .psheet:has(>#pmtxt)>.pchips{flex:0 1 auto;min-height:86px;overflow:auto;overscroll-behavior:contain}
+}
+@media (min-height:540px) and (max-height:620px){.psheet:has(>#pmtxt)>p{display:none}.psheet>#pmtxt{min-height:100px}}
 
 /* إخفاء الأرقام (زر العين) */
 body.hideamt .priv{filter:blur(6px)}

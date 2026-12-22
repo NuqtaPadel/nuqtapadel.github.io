@@ -1016,10 +1016,7 @@ function msgSheet(){const s=active()||sessions.find(isT);if(!s)return;const ids=
   openSheet(`<h4>رسائل وجداول اللاعبين</h4><p>اختر اللاعب، وأرسل له رسالته نص أو صورة.</p>
   <div class="pchips">${ids.map(id=>`<button data-pm="${esc(id)}" aria-pressed="${pmSel===id}">${esc(nm(s,id))}</button>`).join('')}</div>
   <div class="pmtxt" id="pmtxt">${esc(pmText(s,pmSel))}</div>
-  <div class="two" style="margin-top:12px"><button class="btn pri" id="pmwa">إرسال بالواتساب</button><button class="btn sec" id="pmimg">صورة جدوله</button></div>
-  <div class="two" style="margin-top:8px"><button class="btn sec" id="pmcopy">نسخ الرسالة</button><span></span></div>
-  <div class="two" style="margin-top:8px"><button class="btn sec" id="pmall">نسخ رسائل الكل</button><button class="btn sec" id="pmfull">صورة للقروب</button></div>
-  <div style="margin-top:10px"><button class="btn sec" data-close="1">تم</button></div>`)}
+  <div class="two pmact"><button class="btn pri" id="pmwa">إرسال بالواتساب</button><button class="btn sec" id="pmimg">صورة جدوله</button><button class="btn sec" id="pmcopy">نسخ الرسالة</button><button class="btn sec" id="pmall">نسخ رسائل الكل</button><button class="btn sec" id="pmfull">صورة للقروب</button><button class="btn sec" data-close="1">تم</button></div>`)}
 async function copyAny(t,ok){try{await navigator.clipboard.writeText(t);toast(ok||'تم النسخ')}catch(e){openSheet(`<h4>انسخ النص</h4><p>اضغط مطولاً على النص ثم «نسخ».</p><textarea readonly>${esc(t)}</textarea><div style="margin-top:10px"><button class="btn sec" data-close="1">تم</button></div>`);setTimeout(()=>{const a=$('#sheet textarea');a&&a.select()},300)}}
 const parseNum=v=>{v=String(v||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,]/g,'.').trim();const n=parseFloat(v);return isFinite(n)&&n>0?n:0};
 

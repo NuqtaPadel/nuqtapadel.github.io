@@ -26,7 +26,7 @@ $('#shx').addEventListener('click',function(e){e.stopPropagation();closeSheet();
 new MutationObserver(function(){var on=bg.classList.contains('on');document.documentElement.classList.toggle('noscr',on);if(on)sheet.scrollTop=sheet.scrollTop;}).observe(bg,{attributes:true,attributeFilter:['class']});
 // السحب لتحت يقفل الورقة (الجوال)
 (function(){var y0=null,dy=0;
-  psh.addEventListener('touchstart',function(e){y0=null;if(innerWidth>=760||sheet.scrollTop>0||e.touches.length>1||e.target.closest('input,textarea,select,.ppv,.nums'))return;y0=e.touches[0].clientY;dy=0;},{passive:true});
+  psh.addEventListener('touchstart',function(e){y0=null;if(innerWidth>=760||sheet.scrollTop>0||e.touches.length>1||e.target.closest('input,textarea,select,.ppv,.nums')||((e.target.closest('.pmtxt,.pchips')||{}).scrollTop>0))return;y0=e.touches[0].clientY;dy=0;},{passive:true});
   psh.addEventListener('touchmove',function(e){if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy<=0){psh.classList.remove('drag');psh.style.transform='';if(dy<-6)y0=null;return;}psh.classList.add('drag');psh.style.transform='translateY('+dy+'px)';if(e.cancelable)e.preventDefault();},{passive:false});
   psh.addEventListener('touchend',function(){if(y0==null)return;y0=null;psh.classList.remove('drag');psh.style.transform='';if(dy>90)closeSheet();dy=0;});})();
 var shBusy=false;
@@ -38,7 +38,8 @@ function msgPager(){var chips=$$('.pchips button[data-pm]',sheet),txt=$('#pmtxt'
   var i=chips.findIndex(function(b){return b.getAttribute('aria-pressed')==='true';});if(i<0)i=0;
   var nav=mk('div','pmnav'),pv=mk('button','dsb','→'),nx=mk('button','dsb','←');pv.type=nx.type='button';pv.setAttribute('aria-label','اللاعب السابق');nx.setAttribute('aria-label','اللاعب التالي');
   pv.disabled=i===0;nx.disabled=i>=chips.length-1;pv.onclick=function(){chips[i-1].click();};nx.onclick=function(){chips[i+1].click();};
-  nav.append(pv,mk('span','pnt',chips[i].textContent+' · '+(i+1)+' من '+chips.length),nx);txt.before(nav);}
+  nav.append(pv,mk('span','pnt',chips[i].textContent+' · '+(i+1)+' من '+chips.length),nx);txt.before(nav);
+  var bx=chips[i].parentNode,c=chips[i];bx.scrollTop=c.offsetTop-bx.offsetTop-(bx.clientHeight-c.offsetHeight)/2;}
 X.msgNext=function(){var chips=$$('.pchips button[data-pm]',sheet),i=chips.findIndex(function(b){return b.getAttribute('aria-pressed')==='true';});if(i>=0&&i<chips.length-1)chips[i+1].click();};
 
 /* ---------- ملاعب الجولة الحالية: بطاقة وحدة بالجوال، شبكة بالماك ---------- */
