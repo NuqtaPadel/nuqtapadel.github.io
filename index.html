@@ -147,12 +147,15 @@ function standings(s){
       o.pts+=sc[a];o.sh+=(sc[a]+sc[b])?sc[a]/(sc[a]+sc[b]):.5;o.smp++;o.mp++;o.diff+=sc[a]-sc[b];sc[a]>sc[b]?o.w++:sc[a]<sc[b]?o.l++:o.d++}))}));
   const arr=Object.values(st);const eq=new Set(arr.filter(o=>o.mp||act(s).includes(o.id)).map(o=>o.mp)).size<=1;
   arr.forEach(o=>o.avg=o.mp?o.pts/o.mp:0);
-  if(isT(s))return{arr,eq,tie:tourSort(s,arr,eq)};
+  if(isT(s))return{arr,eq,ties:tourSort(s,arr,eq)};
   arr.sort((a,b)=>eq?(b.pts-a.pts||b.diff-a.diff||b.w-a.w):(b.avg-a.avg||b.diff/(b.mp||1)-a.diff/(a.mp||1)));
   return{arr,eq};
 }
-/* ترتيب البطولة: النقاط ثم الانتصارات ثم المواجهات بين المتعادلين ثم النقطة الحاسمة (s.dec).
-   يرجع المتعادلين في كل شي على المركز الأول، أو null */
+/* ترتيب البطولة: النقاط ثم الانتصارات ثم المواجهات بين المتعادلين ثم النقطة الحاسمة.
+   s.decs = {مفتاح المتعادلين: [الفايزين بالترتيب]}. يرجع التعادلات الكاملة على المراكز اللي لها جوايز:
+   {at مكان أول واحد، ids، k، picks اللي انحسموا، open لازم حسم} */
+const prizeN=s=>s.players.length>=12?3:2,PLC=['الأول','الثاني','الثالث'];
+const decOf=(s,k)=>(s.decs&&s.decs[k])||(s.dec&&s.dec.k===k?[s.dec.id]:[]);
 const tieKey=ids=>ids.slice().sort().join('|');
 function tourSort(s,arr,eq){
   const val=o=>eq?o.pts:o.avg,same=(a,b)=>a.out===b.out&&val(a)===val(b)&&a.w===b.w;
@@ -160,30 +163,35 @@ function tourSort(s,arr,eq){
     const vs=[...new Set(v.values())].sort((a,b)=>b-a);return vs.length<2?[g]:vs.flatMap(n=>split(g.filter(x=>v.get(x)===n)))};
   arr.sort((a,b)=>a.out-b.out||val(b)-val(a)||b.w-a.w);
   const sets=[];for(let i=0;i<arr.length;){let j=i+1;while(j<arr.length&&same(arr[i],arr[j]))j++;sets.push(...split(arr.slice(i,j)));i=j}
-  const top=sets[0],tie=top&&top.length>1&&top[0].mp&&!top[0].out?top.map(o=>o.id):null;
-  if(tie&&s.dec&&s.dec.k===tieKey(tie))top.sort((a,b)=>(b.id===s.dec.id)-(a.id===s.dec.id));
-  arr.splice(0,arr.length,...sets.flat());return tie}
-const decided=(s,tie)=>!!(tie&&s.dec&&s.dec.k===tieKey(tie));
+  const ties=[];let at=0;sets.forEach(g=>{if(g.length>1&&at<prizeN(s)&&g[0].mp&&!g[0].out){const k=tieKey(g.map(o=>o.id)),picks=decOf(s,k).filter(id=>g.some(o=>o.id===id)),ix=o=>{const i=picks.indexOf(o.id);return i<0?99:i};
+      g.sort((a,b)=>ix(a)-ix(b));ties.push({at,k,picks,ids:g.map(o=>o.id),open:picks.length<Math.min(g.length-1,prizeN(s)-at)})}at+=g.length});
+  arr.splice(0,arr.length,...sets.flat());return ties}
+const openTie=s=>isT(s)&&s.mode!=='fixed'?(standings(s).ties||[]).find(t=>t.open)||null:null;
+const tieLeft=t=>t.ids.filter(id=>!t.picks.includes(id)),tiePl=t=>PLC[t.at+t.picks.length];
+const decAdd=(s,t,id)=>{s.decs=Object.assign({},s.decs,{[t.k]:t.picks.concat(id)});if(s.dec&&s.dec.k===t.k)delete s.dec};
 const names=(s,ids)=>ids.map(id=>nm(s,id)).join(' و');
-const decChips=(s,tie,k)=>`<div class="chips ngrid ptiles">${tie.map(id=>`<button class="chip" data-${k}="${esc(id)}" data-sid="${esc(s.id)}" aria-pressed="${decided(s,tie)&&s.dec.id===id}">${esc(nm(s,id))}</button>`).join('')}</div>`;
-/* ليش الأول أول؟ يطلع بس إذا تعادل مع الثاني بالنقاط وخلصت الجولات */
-function whyFirst(s){if(!isT(s)||!(s.done||curRound(s)<0))return '';const {arr,eq,tie}=standings(s),[a,b]=arr;
-  if(!a||!b||!a.mp||!b.mp||b.out||(eq?a.pts!==b.pts:a.avg!==b.avg))return '';
-  const A=`<b>${esc(nm(s,a.id))}</b>`,B=esc(nm(s,b.id)),host=!JOIN&&!VIEWC;
-  const box=(t,x)=>`<div class="grp" id="why1" style="margin-top:10px"><div class="rw"><span class="gr">${t}</span></div>${x||''}</div>`;
-  if(tie&&!decided(s,tie))return box(`<b>تعادل كامل على المركز الأول</b><div class="sm">${esc(names(s,tie))} متساوين في النقاط والانتصارات والمواجهة المباشرة. ${host?'يلعبون نقطة حاسمة، واضغط اسم الفايز.':'الحسم بنقطة حاسمة في الملعب.'}</div>`,host?`<div style="padding:0 12px 12px">${decChips(s,tie,'dec')}</div>`:'');
-  if(tie)return box(`${A} الأول بالنقطة الحاسمة<div class="sm">بعد تعادل كامل مع ${esc(names(s,tie.filter(id=>id!==a.id)))}.</div>`,host?`<div class="rw"><button class="lnk" data-undec="${esc(s.id)}">تغيير الفايز</button></div>`:'');
-  if(a.w!==b.w)return box(`${A} الأول بعدد الانتصارات<div class="sm">تعادل مع ${B} بالنقاط، وفاز ${a.w} مقابل ${b.w}.</div>`);
-  const n=arr.filter(o=>!o.out&&(eq?o.pts===a.pts:o.avg===a.avg)&&o.w===a.w).length;
-  return box(`${A} الأول ${n>2?'بالمواجهات بين المتعادلين':'بالمواجهة المباشرة'}<div class="sm">تعادل مع ${B} بالنقاط والانتصارات${n>2?'، ونتايجه ضد المتعادلين معه أفضل':'، وتغلب عليه لما تقابلوا'}.</div>`)}
+const decChips=(s,t,k)=>`<div class="chips ngrid ptiles">${tieLeft(t).map(id=>`<button class="chip" data-${k}="${esc(id)}" data-sid="${esc(s.id)}">${esc(nm(s,id))}</button>`).join('')}</div>`;
+/* ليش الأول أول والثاني ثاني؟ سطر لكل مركز له جايزة تعادل بالنقاط مع اللي بعده، بعد ما تخلص الجولات */
+function whyFirst(s){if(!isT(s)||s.mode==='fixed'||!(s.done||curRound(s)<0))return '';const {arr,eq,ties}=standings(s),host=!JOIN&&!VIEWC,H=[];
+  const row=(t,x)=>H.push(`<div class="rw"><span class="gr">${t}</span></div>${x||''}`),val=o=>eq?o.pts:o.avg;
+  for(let i=0;i<prizeN(s);i++){const a=arr[i],b=arr[i+1];if(!a||!b||!a.mp||!b.mp||a.out||b.out||val(a)!==val(b))continue;
+    const A=`<b>${esc(nm(s,a.id))}</b> ${PLC[i]}`,B=esc(nm(s,b.id)),t=ties.find(t=>t.ids.includes(a.id)&&t.ids.includes(b.id));
+    if(t){const j=i-t.at;
+      if(j<t.picks.length)row(`${A} بالنقطة الحاسمة<div class="sm">بعد تعادل كامل مع ${esc(names(s,t.ids.slice(j+1)))}.</div>`,host&&j===0?`<div class="rw"><button class="lnk" data-undec="${esc(t.k)}" data-sid="${esc(s.id)}">تغيير الفايز</button></div>`:'');
+      else if(t.open&&j===t.picks.length)row(`<b>تعادل كامل على المركز ${PLC[i]}</b><div class="sm">${esc(names(s,tieLeft(t)))} متساوين في النقاط والانتصارات والمواجهة المباشرة. ${host?'يلعبون نقطة حاسمة، واضغط اسم الفايز.':'الحسم بنقطة حاسمة في الملعب.'}</div>`,host?`<div style="padding:0 12px 12px">${decChips(s,t,'dec')}</div>`:'');
+      continue}
+    if(a.w!==b.w){row(`${A} بعدد الانتصارات<div class="sm">تعادل مع ${B} بالنقاط، وفاز ${a.w} مقابل ${b.w}.</div>`);continue}
+    const n=arr.filter(o=>!o.out&&val(o)===val(a)&&o.w===a.w).length;
+    row(`${A} ${n>2?'بالمواجهات بين المتعادلين':'بالمواجهة المباشرة'}<div class="sm">تعادل مع ${B} بالنقاط والانتصارات${n>2?'، ونتايجه ضد المتعادلين معه أفضل':'، وتغلب عليه لما تقابلوا'}.</div>`)}
+  return H.length?`<div class="grp" id="why1" style="margin-top:10px">${H.join('')}</div>`:''}
 /* مركز اللاعب بعد كل جولة، لبطاقة نهاية البطولة. قبل أول مباراة له = null. المتعادلين لهم نفس المركز، وآخر نقطة = مركزه النهائي */
 function rankPath(s,id){const n=s.schedule.length;let c=0;while(c<n&&roundDone(s,c))c++;
   const out=[];for(let k=1;k<=c;k++){const x=Object.assign({},s,{schedule:s.schedule.slice(0,k)}),{arr,eq}=standings(x),L=arr.filter(o=>o.mp),i=L.findIndex(o=>o.id===id);
     if(i<0){out.push(null);continue}
     const v=o=>eq?o.pts:o.avg,o=L[i];out.push(k===c?i+1:1+L.filter(y=>!y.out&&(v(y)>v(o)||v(y)===v(o)&&y.w>o.w)).length)}
   return{path:out,n:standings(s).arr.filter(o=>o.mp).length}}
-function tieSheet(s,tie){openSheet(`<h4>تعادل كامل على المركز الأول</h4><p>${esc(names(s,tie))} متساوين في النقاط والانتصارات والمواجهة المباشرة. يلعبون نقطة حاسمة، واضغط اسم الفايز.</p>
-  ${decChips(s,tie,'decf')}
+function tieSheet(s,t){openSheet(`<h4>تعادل كامل على المركز ${tiePl(t)}</h4><p>${esc(names(s,tieLeft(t)))} متساوين في النقاط والانتصارات والمواجهة المباشرة. يلعبون نقطة حاسمة، واضغط اسم الفايز.</p>
+  ${decChips(s,t,'decf')}
   <div style="margin-top:14px"><button class="btn sec" id="finish3">إنهاء بدون حسم</button><button class="btn sec" data-close="1">رجوع</button></div>`)}
 function h2h(s,a,b){let v=0;s.schedule.forEach((r,ri)=>r.m.forEach((m,mi)=>{const sc=s.scores[ri+'_'+mi];if(!sc||subOf(s,ri,a)||subOf(s,ri,b))return;for(const x of [0,1])if(m[x].includes(a)&&m[1-x].includes(b))v+=sc[x]-sc[1-x]}));return v}
 const tkey=t=>t.slice().sort().join('|');
@@ -384,7 +392,7 @@ function podium(s,arr,eq){const t=arr.slice(0,3);if(!t[0]||!t[0].mp)return '';
   const col=(o,r)=>o?`<div class="r${r}"><div class="n" style="white-space:normal;line-height:1.25">${enb(s,o)}</div><div class="p">${evalue(s,o,eq)}</div>${pz(r)}<div class="blk">${r}</div></div>`:'<div></div>';
   return `<div class="grp"><div class="pod">${col(t[1],2)}${col(t[0],1)}${col(t[2],3)}</div></div>`}
 function tableRows(s,arr,eq){const f=fmtOf(s);return `<div class="grp">${arr.map((o,i)=>`<div class="rw"><span class="rk ${i<2&&o.mp?'k'+(i+1):''}">${i+1}</span><span class="gr">${enb(s,o)}${o.out?'<span class="tag out">انسحب</span>':o.ab?`<span class="tag">بديل ${o.ab>1?o.ab+' جولات':'جولة'}</span>`:''}<div class="sm">${o.mp} مباريات · ${o.w}-${o.d}-${o.l} · ${o.diff>0?'+':''}${o.diff}${o.team?` · ${o.pts} ${unitW(f,o.pts)}`:''}</div></span><span style="text-align:end"><div class="big">${o.team?o.w:eq?o.pts:o.avg.toFixed(1)}</div><div class="sm">${o.team?'فوز':eq?unitW(f,o.pts):'معدل'}</div></span></div>`).join('')}</div>
-  <p class="foot">ف-ت-خ: فوز-تعادل-خسارة · الرقم بعدها فارق ${f.count==='pts'?'النقاط':'الأشواط'}${arr[0]&&arr[0].team?' · الترتيب بالفوز ثم الفارق':''} ${isT(s)?' · التعادل يُكسر بالانتصارات ثم المواجهة المباشرة، وعلى الأول بنقطة حاسمة':''} · اضغط الاسم لملف اللاعب</p>`}
+  <p class="foot">ف-ت-خ: فوز-تعادل-خسارة · الرقم بعدها فارق ${f.count==='pts'?'النقاط':'الأشواط'}${arr[0]&&arr[0].team?' · الترتيب بالفوز ثم الفارق':''} ${isT(s)?' · التعادل يُكسر بالانتصارات ثم المواجهة المباشرة، وعلى المراكز اللي لها جوايز بنقطة حاسمة':''} · اضغط الاسم لملف اللاعب</p>`}
 function rBoard(){
   const s=active()||sessions[0];
   if(!s){$('#v-board').innerHTML='<p class="mute" style="margin:24px 4px">ما فيه جلسات بعد.</p>';return}
@@ -970,7 +978,7 @@ const waLink=(ph,t)=>`https://wa.me/${waNum(ph)}${t?'?text='+encodeURIComponent(
 /* message templates */
 const TPL0={invite:'🎾 {العنوان}\n📅 {اليوم}\n⏰ {الوقت}\n📍 {المكان}\n\n👥 {العدد} لاعبين فقط · مستوى {المستوى}\n💰 الرسوم {الرسوم}\n🏆 جائزة الأول {الجائزة}\n\nللتسجيل واتساب: {رقم_التسجيل}\nالأولوية لأول من يسجل ويدفع.',
   pay:'هلا {الاسم} 👋\nمقعدك محجوز في {العنوان}، {اليوم} ({الوقت}) في {المكان}.\n\nالرسوم {الرسوم}، حوّلها على STC Pay أو برق على الرقم {رقم_الدفع} خلال 24 ساعة، وأرسل صورة التحويل هنا.\nإذا ما وصل التحويل خلال 24 ساعة، يروح المقعد للي في الانتظار.\n\nحياك الله 🎾',
-  rules:'قوانين {العنوان} 🎾\n\n• النظام {النظام}، وكل جولة تلعب مع شريك جديد.\n• الترتيب بمجموع النقاط، وإذا تعادلوا بالانتصارات ثم المواجهة المباشرة، وإذا ظل التعادل على المركز الأول تنلعب نقطة حاسمة.\n• التسجيل يتأكد بالدفع، والأولوية لأول من يدفع.\n• إذا ما تقدر تحضر، تقدر تعطي مقعدك لأحد من قائمة الانتظار لين {آخر_موعد}. بعدها نعتذر ما نقدر نرجع الرسوم لأن الملاعب تنحجز على عددكم.\n• إذا تأجلت البطولة (طقس أو عدد ناقص) ترجع الرسوم كاملة.\n• إذا غاب أحد في جولة، يلعب بديل مكانه.\n\nنشوفك في الملعب 👋',
+  rules:'قوانين {العنوان} 🎾\n\n• النظام {النظام}، وكل جولة تلعب مع شريك جديد.\n• الترتيب بمجموع النقاط، وإذا تعادلوا بالانتصارات ثم المواجهة المباشرة، وإذا ظل التعادل على مركز له جايزة تنلعب نقطة حاسمة.\n• التسجيل يتأكد بالدفع، والأولوية لأول من يدفع.\n• إذا ما تقدر تحضر، تقدر تعطي مقعدك لأحد من قائمة الانتظار لين {آخر_موعد}. بعدها نعتذر ما نقدر نرجع الرسوم لأن الملاعب تنحجز على عددكم.\n• إذا تأجلت البطولة (طقس أو عدد ناقص) ترجع الرسوم كاملة.\n• إذا غاب أحد في جولة، يلعب بديل مكانه.\n\nنشوفك في الملعب 👋',
   level:'هلا {الاسم} 👋\nحياك في {العنوان}. البطولة لمستوى {المستوى}، يعني تقريباً تلعب 25 مرة أو أكثر بالسنة.\nإذا هذا مستواك رد علي بـ«تمام» وأحجز لك، وإذا مو متأكد قول لي ونشوف.'};
 const TPLN={invite:'الدعوة',pay:'طلب الدفع',rules:'القوانين',level:'تأكيد المستوى'};
 const tpls=()=>Object.assign({},TPL0,grp().tpl||{});
@@ -1305,10 +1313,11 @@ document.addEventListener('click',async e=>{
   if(b.id==='shimg'){const f=shareSheet.file;try{await navigator.share({files:[f],title:'ترتيب بادل سوشل'})}catch(e){}return}
   if(b.id==='shtxt'){copyText(shareSheet.s);return}
   if(d.prof){profile(d.prof);return}
-  if(d.dec||d.undec){const s0=allSessions.find(x=>x.id===(d.undec||d.sid));if(!s0)return;const s=clone(s0),t=standings(s).tie;if(d.undec)delete s.dec;else if(t)s.dec={id:d.dec,k:tieKey(t)};undoSnap=s0;await saveSession(s);if(d.dec)toast(`${nm(s,d.dec)} الأول`,true);return}
+  if(d.dec||d.undec){const s0=allSessions.find(x=>x.id===d.sid);if(!s0)return;const s=clone(s0),t=openTie(s);if(d.undec){if(s.decs)delete s.decs[d.undec];delete s.dec}else if(t&&tieLeft(t).includes(d.dec))decAdd(s,t,d.dec);else return;undoSnap=s0;await saveSession(s);if(d.dec)toast(`${nm(s,d.dec)} ${tiePl(t)}`,true);return}
   if(b.id==='finish'||b.id==='finish2'||b.id==='finish3'||d.decf){const last=b.id==='finish3'||d.decf;closeSheet();const s=active();if(!s)return;if(!last&&doneCount(s)<total(s)&&d.sure!=='1'){askSure(b,'باقي جولات، متأكد؟');return}
-    const tie=isT(s)?standings(s).tie:null;if(tie&&!last&&!decided(s,tie)){tieSheet(s,tie);return}
-    const c=clone(s);if(tie&&d.decf)c.dec={id:d.decf,k:tieKey(tie)};c.done=true;c.finishedAt=Date.now();if(isT(c)&&grp().reg&&grp().reg.list.length){c.reg=grp().reg.list.map(x=>Object.assign({},x));grp().reg={list:[]};await saveGroups()}tmr=null;tSave();present=new Set();undoSnap=clone(s);const fr=isTourG(grp())&&lastFr();await saveSession(c);tab='board';render();if(fr){backTo={id:fr};setLG(fr)}window.scrollTo(0,0);toast(isT(c)?'انتهت البطولة':'انتهت الجلسة',true);return}
+    let t=openTie(s);if(d.decf){if(!t||!tieLeft(t).includes(d.decf))return;const q=clone(s);decAdd(q,t,d.decf);t=openTie(q);if(t){await saveSession(q);tieSheet(q,t);return}s.decs=q.decs;delete s.dec}
+    else if(t&&!last){tieSheet(s,t);return}
+    const c=clone(s);c.done=true;c.finishedAt=Date.now();if(isT(c)&&grp().reg&&grp().reg.list.length){c.reg=grp().reg.list.map(x=>Object.assign({},x));grp().reg={list:[]};await saveGroups()}tmr=null;tSave();present=new Set();undoSnap=clone(s);const fr=isTourG(grp())&&lastFr();await saveSession(c);tab='board';render();if(fr){backTo={id:fr};setLG(fr)}window.scrollTo(0,0);toast(isT(c)?'انتهت البطولة':'انتهت الجلسة',true);return}
   if(b.id==='cancel'){if(d.sure!=='1'){askSure(b,doneCount(active())?'بتنمسح النتايج، متأكد؟':'متأكد؟');return}const s=active();if(!s)return;const T=isT(s);closeSheet();present=new Set(s.players);tmr=null;tSave();if(SY&&SY.sid===s.id)syStop();if(VW&&VW.sid===s.id){VW.gid=s.gid||'g1';vwSave()}undoSnap=clone(s);const fr=isTourG(grp())&&lastFr();await delSession(s.id);if(fr)switchGroup(fr);toast(T?'انلغت البطولة':'انلغت الجلسة',true);return}
   if(d.del){if(d.sure!=='1'){d.sure='1';b.textContent='تأكيد الحذف';return}roster=roster.filter(p=>p.id!==d.del);present.delete(d.del);await saveRoster();return}
   if(d.ren){const p=roster.find(x=>x.id===d.ren),row=b.closest('[data-row]');row.innerHTML=`<form class="gr" data-renf="${esc(p.id)}" style="display:flex;gap:8px"><input value="${esc(p.name)}" maxlength="30" style="flex:1;border:0;background:var(--fill);border-radius:8px;padding:0 10px;font-size:17px;min-height:36px"><button class="lnk">حفظ</button></form>`;row.querySelector('input').focus();return}
@@ -1530,14 +1539,14 @@ function meHero(s,me,X,ord){const R=total(s),open=s.schedule.length<R,card=(k,b,
   if(x.k==='rest')return card(kick,H('ترتاح هالجولة'),back);
   if(x.k==='subbed')return card(kick,H(x.by.w?`${esc(x.by.n)} يكمّل مكانك`:`بديلك ${esc(x.by.n)} يلعب هالجولة`),nx||(open&&!x.by.w)?back:'');
   return card(kick,H('ما عندك مباراة هالجولة'),nx?back:'')}
-function meRank(s,me){if(!me.id)return '';const {arr,eq,tie}=rankFor(s),L=arr.filter(o=>o.mp),i=L.findIndex(o=>o.team?o.team.includes(me.id):o.id===me.id),o=L[i];
+function meRank(s,me){if(!me.id)return '';const {arr,eq,ties}=rankFor(s),L=arr.filter(o=>o.mp),i=L.findIndex(o=>o.team?o.team.includes(me.id):o.id===me.id),o=L[i];
   const head=`<div class="sh"><span>${s.done?'مركزي النهائي':'مركزي'}</span></div>`;
   if(!o)return s.done?'':head+'<div class="grp"><div class="pend">يطلع بعد ما تنحفظ أول مباراة لك.</div></div>';
   if(o.out)return head+'<div class="grp"><div class="pend">انسحبت من البطولة، ونتايج بديلك ما تنحسب لك.</div></div>';
   const pts=fmtOf(s).count==='pts',V=x=>x.team?x.w:eq?x.pts:x.avg,gap=(a,b)=>{const d=V(a)-V(b);return o.team&&!eq?'':o.team?(d>0?cntW(d,W_WIN):0):eq?(d>0?cntW(d,pts?W_PT:W_GM):0):(d>=.05?d.toFixed(1)+' بالمعدل':0)};
   let t='';const up=L[i-1],dn=L[i+1];
   if(up){const g=gap(up,o),n=esc(ename(s,up));t=g===''?`قدامك ${n}`:g?`بينك وبين ${n} اللي فوقك: <b>${g}</b>`:`متعادل مع ${n} اللي فوقك`}
-  else if(dn&&!dn.out){const g=gap(o,dn),n=esc(ename(s,dn));t=g===''?`وراك ${n}`:g?`متقدم على ${n} بـ <b>${g}</b>`:tie&&tie.includes(o.id)&&tie.includes(dn.id)?decided(s,tie)?`متعادل مع ${n}، وأنت الأول بالنقطة الحاسمة`:`متعادل مع ${n} في كل شي`:`متعادل مع ${n}، وأنت فوق بفارق كسر التعادل`}
+  else if(dn&&!dn.out){const g=gap(o,dn),n=esc(ename(s,dn));t=g===''?`وراك ${n}`:g?`متقدم على ${n} بـ <b>${g}</b>`:(ties||[]).some(z=>z.ids.includes(o.id)&&z.ids.includes(dn.id))?ties[0].picks.length?`متعادل مع ${n}، وأنت الأول بالنقطة الحاسمة`:`متعادل مع ${n} في كل شي`:`متعادل مع ${n}، وأنت فوق بفارق كسر التعادل`}
   return head+`<div class="stats"><div class="stat"><b>${i+1}</b><span>من ${L.length}</span></div><div class="stat"><b>${o.team||eq?o.pts:o.avg.toFixed(1)}</b><span>${o.team||eq?(pts?'النقاط':'الأشواط'):'معدلك'}</span></div><div class="stat"><b>${o.w}</b><span>فوز من ${o.mp}</span></div></div>${t?`<div class="grp megap"><div class="rw"><span class="gr">${t}</span></div></div>`:''}`}
 function meSched(s,me,X){const L=X.filter(x=>me.id||x.k==='play'),left=total(s)-s.schedule.length,cur=curRound(s);
   const row=x=>{const now=!s.done&&x.ri===cur;
@@ -1558,7 +1567,7 @@ function rMe(){const v=$('#v-me'),s=active()||sessions[0];if(!s){v.innerHTML=syG
   v.innerHTML=who+(s.done?`<div class="mecd"><div class="mek">${esc(sName(s))}</div><div class="meh">خلصت ${meGame(s)}، شكراً على مشاركتك</div></div>`:syBar()+meHero(s,me,X,ord))+meRank(s,me)+cardH+meSched(s,me,X);
   if(hasCard)meDraw(s,me)}
 /* البطاقة تنرسم مرة وحدة لكل نتيجة، والرسم الجاي للصفحة ياخذها جاهزة */
-async function meDraw(s,me){const key=JSON.stringify([s.id,me.id,me.n,s.scores,s.subs,s.dec,s.name,s._b,s._h,s._l,s._tc]);
+async function meDraw(s,me){const key=JSON.stringify([s.id,me.id,me.n,s.scores,s.subs,s.dec,s.decs,s.name,s._b,s._h,s._l,s._tc]);
   if(meCard.key!==key){if(meCard.url)URL.revokeObjectURL(meCard.url);const c=meCard={key};
     try{c.blob=await drawPost('card','story',{s,pid:me.id});if(c.blob)c.url=URL.createObjectURL(c.blob)}catch(e){console.error(e)}
     if(meCard!==c){if(c.url)URL.revokeObjectURL(c.url);return}}
