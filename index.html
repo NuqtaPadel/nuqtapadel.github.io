@@ -218,7 +218,15 @@ function wake(){const want=!!active()&&document.visibilityState==='visible';
 document.addEventListener('visibilitychange',wake);
 
 /* ---------- render ---------- */
-function render(){render0();if(window.APPUX)APPUX.after(tab)}
+/* النتايج المختارة قبل «احفظ الجولة»: تنحفظ في الجوال أول بأول، ومع كل وحدة لاعبين المباراة والنتيجة المحفوظة وقتها عشان ما ترجع لمباراة تغيّرت */
+const LDR=()=>LS+'-drafts';let drLast=null;
+const openS=()=>{const seen=new Set();return allSessions.slice().sort((a,b)=>b.created-a.created).filter(s=>{const g=s.gid||'g1';if(s.done||seen.has(g))return false;seen.add(g);return true})};
+const drSig=(s,k)=>{const [r,m]=k.split('_').map(Number),x=s.schedule[r]&&s.schedule[r].m[m];return x?JSON.stringify([x,s.points,s.scores[k]||0]):null};
+function drSave(){if(GUEST||mode!=='local')return;const o={};openS().forEach(s=>{const D=drOf(s),e={};Object.keys(D).forEach(k=>{const g=drSig(s,k);if(g&&D[k])e[k]={v:D[k],g}});if(Object.keys(e).length)o[s.id]=e});
+  const j=JSON.stringify(o);if(j===drLast)return;drLast=j;try{j==='{}'?localStorage.removeItem(LDR()):localStorage.setItem(LDR(),j)}catch(e){}}
+function drLoad(){if(GUEST)return;let o={};try{o=JSON.parse(localStorage.getItem(LDR())||'{}')}catch(e){}
+  openS().forEach(s=>{const D=drOf(s);Object.entries(o[s.id]||{}).forEach(([k,e])=>{if(e&&Array.isArray(e.v)&&e.g===drSig(s,k))D[k]=e.v})})}
+function render(){render0();drSave();if(window.APPUX)APPUX.after(tab)}
 function render0(){
   document.querySelectorAll('.tabs button').forEach(b=>{b.setAttribute('aria-selected',b.dataset.t===tab);b.classList.toggle('on',b.dataset.t===tab)});
   ['play','board','hist','org','me'].forEach(id=>{const v=$('#v-'+id);v.hidden=id!==tab;if(id!==tab)v.innerHTML=''});
@@ -251,6 +259,7 @@ function rTour(){
   <div class="sh"><span>البطولة</span></div>
   <div class="grp">
     <label class="rw"><span class="gr">الاسم</span><input class="tin" id="tname" value="${esc(cfg.tname)}" placeholder="${esc(autoName())}" maxlength="30" enterkeyhint="done"></label>
+    <div class="rw"><span class="gr">التاريخ<div class="sm">من «إعلان بطولة»</div></span><b>${fmtDate(dayT(evDay()))}</b></div>
     <div class="rw"><span class="gr">نقاط المباراة</span><div class="stp"><b>${P}</b>${pillBtns('points',P<=4,P>=40)}</div></div>
     <div class="rw"><span class="gr">الملاعب</span><div class="stp"><b>${c}</b>${pillBtns('courts',c<=1,c>=maxC)}</div></div>
     <div class="rw"><span class="gr">الجولات</span><div class="stp"><b>${R}</b>${pillBtns('rounds',R<=1,R>=30)}</div></div>
@@ -313,7 +322,7 @@ function rPlay(){
   const s=active();if(!s){if(GUEST){$('#v-play').innerHTML=syBar()+'<div class="grp"><div class="pend">خلصت البطولة. شوف «الترتيب».</div></div>';return}return rSetup()}
   const R=total(s),dc=doneCount(s),cur=curRound(s),tp=tips(s);
   const T=isT(s);
-  let h=`<div class="sh"><span>${T?esc(s.name||'بطولة')+' · '+s.points+' نقطة':fmtDate(s.created)+' · '+esc(fmtLabel(s))}</span><span class="shb">${T?'<button id="subbtn">بديل لاعب</button>':s.mode==='fixed'?'':`<button id="editp">الحاضرين (${act(s).length})</button>`}</span></div>
+  let h=`<div class="sh"><span>${T?esc(s.name||'بطولة')+' · '+s.points+' نقطة':fmtDate(sDay(s))+' · '+esc(fmtLabel(s))}</span><span class="shb">${T?'<button id="subbtn">بديل لاعب</button>':s.mode==='fixed'?'':`<button id="editp">الحاضرين (${act(s).length})</button>`}</span></div>
   ${syBar()}<div class="grp"><div style="padding:12px 16px"><div style="display:flex;justify-content:space-between"><b>${dc>=R?'خلصت الجولات':'الجولة '+((cur>=0?cur:dc)+1)+' من '+R}</b><span class="mute">${dc}/${R}</span></div><div class="prog"><i style="width:${Math.min(100,dc/R*100)}%"></i></div></div>
   ${tp.map(x=>`<div class="rw"><span class="gr" style="font-size:15px">${esc(x)}</span></div>`).join('')}</div>${sideRank(s)}`;
   if(cur>=0){
@@ -346,7 +355,7 @@ function rBoard(){
   const s=active()||sessions[0];
   if(!s){$('#v-board').innerHTML='<p class="mute" style="margin:24px 4px">ما فيه جلسات بعد.</p>';return}
   const {arr,eq}=rankFor(s);
-  $('#v-board').innerHTML=`<div class="sh"><span>${isT(s)?esc(s.name||'بطولة'):s.done?'آخر جلسة':'الجلسة الحالية'} · ${fmtDate(s.created)} · ${doneCount(s)}/${total(s)} جولات</span></div>
+  $('#v-board').innerHTML=`<div class="sh"><span>${isT(s)?esc(s.name||'بطولة'):s.done?'آخر جلسة':'الجلسة الحالية'} · ${fmtDate(sDay(s))} · ${doneCount(s)}/${total(s)} جولات</span></div>
   ${podium(s,arr,eq)}<div style="height:10px"></div>${tableRows(s,arr,eq)}
   <div style="margin-top:16px">${s.done?`<button class="btn pri" data-tposts="${esc(s.id)}">${isT(s)?'منشورات البطولة':'منشورات الجلسة'}</button>`:''}<button class="btn sec" id="share">مشاركة الترتيب</button></div>
   ${sample?'<div class="sh"><span>تحليل Claude</span></div><div class="grp"><div class="rw"><button class="lnk" id="askai">اطلب اقتراحات للجلسة</button></div><div class="ai" id="ai" hidden></div></div>':''}`;
@@ -376,12 +385,12 @@ function tourStatsHTML(list){if(!list.length)return '';const asc=list.slice().so
   const top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,5);
   return `<div class="sh"><span>الحضور والعودة</span></div>
   <div class="kv"><div><b>${asc.length}</b><span>بطولات</span></div><div><b>${seen.size}</b><span>لاعب مختلف</span></div><div><b>${ps?Math.round(rs/ps*100)+'%':'—'}</b><span>رجعوا للي بعدها</span></div></div>
-  ${asc.length>1?`<div class="grp" style="margin-top:8px">${rows.slice(1).reverse().slice(0,6).map(x=>`<div class="rw"><span class="gr">${esc(x.s.name||'بطولة')}<div class="sm">${esc(fmtDate(x.s.created,{day:'numeric',month:'long'}))} · ${x.s.players.length} لاعبين</div></span><span class="sm" style="text-align:end">رجع ${x.ret} من ${x.prev}${x.nw?`<br>${x.nw} ${x.nw===1?'جديد':'جدد'}`:''}</span></div>`).join('')}</div>`:''}
+  ${asc.length>1?`<div class="grp" style="margin-top:8px">${rows.slice(1).reverse().slice(0,6).map(x=>`<div class="rw"><span class="gr">${esc(x.s.name||'بطولة')}<div class="sm">${esc(fmtDate(sDay(x.s),{day:'numeric',month:'long'}))} · ${x.s.players.length} لاعبين</div></span><span class="sm" style="text-align:end">رجع ${x.ret} من ${x.prev}${x.nw?`<br>${x.nw} ${x.nw===1?'جديد':'جدد'}`:''}</span></div>`).join('')}</div>`:''}
   <div class="sh"><span>الأكثر حضوراً</span></div><div class="grp">${top.map((id,i)=>`<div class="rw"><span class="rk ${i<2?'k'+(i+1):''}">${i+1}</span><span class="gr"><button class="nmb" data-prof="${esc(id)}">${esc(nmO[id])}</button></span><b>${cnt[id]} ${cnt[id]===1?'بطولة':cnt[id]===2?'بطولتين':'بطولات'}</b></div>`).join('')}</div>`}
 function tourTable(){const T=sessions.filter(s=>s.done&&isT(s)).sort((a,b)=>a.created-b.created);
   const ymd=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
   const L=[['البطولة','التاريخ','عدد اللاعبين','المركز','اللاعب','المباريات','النقاط','فوز','تعادل','خسارة','الفارق','ملاحظة']];
-  T.forEach(s=>{const {arr}=standings(s);arr.forEach((o,i)=>L.push([s.name||'بطولة',ymd(s.created),s.players.length,i+1,nm(s,o.id),o.mp,o.pts,o.w,o.d,o.l,o.diff,o.out?'انسحب':o.ab?'بديل '+o.ab:'']))});
+  T.forEach(s=>{const {arr}=standings(s);arr.forEach((o,i)=>L.push([s.name||'بطولة',ymd(sDay(s)),s.players.length,i+1,nm(s,o.id),o.mp,o.pts,o.w,o.d,o.l,o.diff,o.out?'انسحب':o.ab?'بديل '+o.ab:'']))});
   return{L,name:`padel-tournaments-${ymd(Date.now())}.csv`}}
 function exportTours(){const {L,name}=tourTable();const q=v=>{v=String(v??'');return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const txt=L.map(r=>r.map(q).join(',')).join('\r\n'),blob=new Blob(['\ufeff'+txt],{type:'text/csv;charset=utf-8'});
@@ -393,7 +402,7 @@ function rHist(){
   const done=sessions.filter(s=>s.done);
   if(histOpen){const s=done.find(x=>x.id===histOpen);if(s){const {arr,eq}=rankFor(s);
     $('#v-hist').innerHTML=`<button class="back" data-hback="1">‹ السجل</button>
-    <div class="sh"><span>${isT(s)?esc(s.name||'بطولة')+' · ':''}${fmtDate(s.created,{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${s.players.length} لاعبين · ${esc(fmtLabel(s))}</span></div>
+    <div class="sh"><span>${isT(s)?esc(s.name||'بطولة')+' · ':''}${fmtDate(sDay(s),{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${s.players.length} لاعبين · ${esc(fmtLabel(s))}</span></div>
     ${podium(s,arr,eq)}<div style="height:10px"></div>${tableRows(s,arr,eq)}
     <div class="sh"><span>نتائج الجولات</span></div><div class="grp">${s.schedule.map((r,ri)=>r.m.map((m,mi)=>{const sc=s.scores[ri+'_'+mi];return sc?`<div class="rw"><span class="sm" style="width:2.2em">ج${ri+1}</span><span class="gr" style="font-size:15px">${teamR(s,m[0],ri)} <b>${sc[0]}–${sc[1]}</b> ${teamR(s,m[1],ri)}</span></div>`:''}).join('')).join('')}</div>
     <div style="margin-top:20px"><button class="btn sec" data-tposts="${esc(s.id)}">${isT(s)?'منشورات البطولة':'منشورات الجلسة'}</button><button class="btn sec" data-sharei="${esc(s.id)}">مشاركة الترتيب</button><button class="btn dng" data-rm="${esc(s.id)}">حذف الجلسة</button></div>`;return}histOpen=null}
@@ -401,10 +410,10 @@ function rHist(){
   const list=done.filter(x=>histKind==='tour'?isT(x):!isT(x));
   const kseg=hasT?`<div class="seg two wide kseg">${[['friendly','اللعب الحبي'],['tour','البطولات']].map(([k,l])=>`<button data-hk="${k}" aria-pressed="${histKind===k}">${l}</button>`).join('')}</div>`:'';
   $('#v-hist').innerHTML=done.length?kseg+(histKind==='tour'?tourStatsHTML(list):leagueHTML())+`<div class="sh"><span>${histKind==='tour'?'البطولات':'الجلسات'}</span></div>`+(list.length?'':'<p class="mute" style="margin:8px 4px">ما فيه شي هنا بعد.</p>')+list.map(s=>{const {arr,eq}=rankFor(s);if(isT(s)){const w=arr.find(o=>o.mp&&!o.out);return `<button class="hc" data-hopen="${esc(s.id)}">
-    <div class="d"><b>${esc(s.name||'بطولة')}</b><span class="chev">‹</span></div><div class="sm">${fmtDate(s.created,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div>
+    <div class="d"><b>${esc(s.name||'بطولة')}</b><span class="chev">‹</span></div><div class="sm">${fmtDate(sDay(s),{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div>
     ${w?`<div class="wnr">🏆 ${esc(ename(s,w))} <span class="sm">${evalue(s,w,eq)}</span></div>`:''}
     <div class="hmeta"><span>${s.players.length} لاعبين</span><span>${doneCount(s)} جولات</span><span>${s.points} نقطة</span></div></button>`}return `<button class="hc" data-hopen="${esc(s.id)}">
-    <div class="d"><b>${isT(s)?esc(s.name||'بطولة')+' · ':''}${fmtDate(s.created)}</b><span class="chev">‹</span></div>
+    <div class="d"><b>${isT(s)?esc(s.name||'بطولة')+' · ':''}${fmtDate(sDay(s))}</b><span class="chev">‹</span></div>
     <div class="top3">${arr.slice(0,3).filter(o=>o.mp).map((o,i)=>`<span><i class="rk ${i<2?'k'+(i+1):''}" style="font-style:normal">${i+1}</i>${esc(ename(s,o))}</span>`).join('')}</div>
     <div class="hmeta"><span>${s.players.length} لاعبين</span><span>${doneCount(s)} جولات</span><span>${esc(fmtLabel(s))}</span></div></button>`}).join('')+(histKind==='tour'&&list.length?`<div class="sh"><span>تصدير</span></div><div class="two"><button class="btn sec" id="tcsv">ملف CSV</button><button class="btn sec" id="tcopy">نسخ الجدول</button></div><p class="foot">كل البطولات بترتيب كل لاعب، يفتح في Excel أو Google Sheets.</p>`:'')
     :'<p class="mute" style="margin:24px 4px">ما فيه جلسات منتهية بعد. لما تنهي جلسة تظهر هنا.</p>';
@@ -457,7 +466,7 @@ async function makeImage(s,fmt){
   g.font=F(700,38);g.fillStyle='#fff';g.fillText(bname||'بادل سوشل',W-124,y0+13);
   if(!fin&&dc){const tx=`بعد الجولة ${dc} من ${R}`;g.font=F(700,30);const tw=g.measureText(tx).width+44;g.fillStyle=AC;rr(80,y0-30,tw,58,29);g.fill();g.fillStyle=DK;g.textAlign='center';g.fillText(tx,80+tw/2,y0+10);g.textAlign='right'}
   {const tt=isT(s)?(s.name||'بطولة'):'الترتيب';fit(tt,W-160,story?84:74,40);g.fillStyle='#fff';g.fillText(tt,W-80,y0+(story?130:115))}
-  g.font=F(400,32);g.fillStyle='rgba(255,255,255,.75)';g.fillText(`${fmtDate(s.created,{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${list.length} ${s.mode==='fixed'?'فرق':'لاعبين'}`,W-80,y0+(story?190:170));
+  g.font=F(400,32);g.fillStyle='rgba(255,255,255,.75)';g.fillText(`${fmtDate(sDay(s),{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${list.length} ${s.mode==='fixed'?'فرق':'لاعبين'}`,W-80,y0+(story?190:170));
   const mainV=o=>o.team?o.w+' فوز':eq?`${o.pts} ${unitW(fmtOf(s),o.pts)}`:o.avg.toFixed(1)+' معدل';
   const dS=o=>(o.diff>0?'+':'')+o.diff,iso=t=>'\u2066'+t+'\u2069';
   const subL=o=>o.out?'انسحب':`${o.w} فوز · الفارق ${iso(dS(o))}`;
@@ -504,8 +513,8 @@ async function shareSheet(s){
   shareSheet.file=file;shareSheet.s=s;
 }
 function shareText(s){const {arr,eq}=rankFor(s);
-  if(isT(s)){const L=arr.filter(o=>o.mp),md=['🥇','🥈','🥉'];return `🏆 ${s.name||'بطولة'} · ${fmtDate(s.created)}\n${doneCount(s)} من ${total(s)} جولات · ${s.points} نقطة للمباراة\n\n`+L.map((o,i)=>`${md[i]||(i+1)+'.'} ${nm(s,o.id)} — ${o.out?'انسحب':evalue(s,o,eq)}${i<3&&s.prizes&&s.prizes[i]?' · '+s.prizes[i]:''}`).join('\n')+'\n\nشكراً للجميع 🎾'}
-  return `بادل سوشل · ${fmtDate(s.created)}\n${doneCount(s)} من ${total(s)} جولات · ${fmtLabel(s)}\n\n`+arr.filter(o=>o.mp).map((o,i)=>`${i+1}. ${ename(s,o)} — ${evalue(s,o,eq)} (${o.w} فوز${o.d?'، '+o.d+' تعادل':''}، ${o.l} خسارة)`).join('\n')}
+  if(isT(s)){const L=arr.filter(o=>o.mp),md=['🥇','🥈','🥉'];return `🏆 ${s.name||'بطولة'} · ${fmtDate(sDay(s))}\n${doneCount(s)} من ${total(s)} جولات · ${s.points} نقطة للمباراة\n\n`+L.map((o,i)=>`${md[i]||(i+1)+'.'} ${nm(s,o.id)} — ${o.out?'انسحب':evalue(s,o,eq)}${i<3&&s.prizes&&s.prizes[i]?' · '+s.prizes[i]:''}`).join('\n')+'\n\nشكراً للجميع 🎾'}
+  return `بادل سوشل · ${fmtDate(sDay(s))}\n${doneCount(s)} من ${total(s)} جولات · ${fmtLabel(s)}\n\n`+arr.filter(o=>o.mp).map((o,i)=>`${i+1}. ${ename(s,o)} — ${evalue(s,o,eq)} (${o.w} فوز${o.d?'، '+o.d+' تعادل':''}، ${o.l} خسارة)`).join('\n')}
 async function copyText(s){const t=shareText(s);try{await navigator.clipboard.writeText(t);closeSheet();toast('تم النسخ، الصقه في القروب')}catch(e){openSheet(`<h4>انسخ النص</h4><p>اضغط مطولاً على النص ثم «نسخ».</p><textarea readonly>${esc(t)}</textarea>`);setTimeout(()=>{const a=$('#sheet textarea');a&&a.select()},300)}}
 
 /* ---------- organizer: posts & settings ---------- */
@@ -524,7 +533,11 @@ let PP=null;const ppSave=()=>{try{localStorage.setItem(LPP,JSON.stringify(PP))}c
 function ident(){const b=(groups.length&&grp().brand)||{},P=PP||(PP=ppLoad()),pick=(k,pk)=>b[k]!=null?b[k]:P[pk];
   return{name:(b.name||P.brand||'نقطة').trim(),tag:(pick('tag','tag')||'').trim(),handle:(pick('handle','handle')||'').trim(),wa:(pick('wa','wa')||'').trim(),pay:(pick('pay','pay')||'').trim()}}
 function brandLine(b){if(b.line)return b.line.trim();const I=ident(),h=b.handle!=null?b.handle:I.handle,w=b.wa!=null?b.wa:I.wa;return [h,w?'واتساب '+w:''].filter(x=>x&&x.trim()).join(' · ')}
-const autoName=()=>`${ident().name} · ${fmtDate(Date.now(),{day:'numeric',month:'long'})}`;
+/* يوم البطولة من «إعلان بطولة»، مو يوم توليد الجدول. s.day ينحفظ مع البطولة، و created يبقى للترتيب بس */
+const dayT=v=>{const [y,m,d]=v.split('-').map(Number);return new Date(y,m-1,d,12).getTime()};
+const evDay=()=>{const P=PP||(PP=ppLoad());return P.date&&P.date>=ymdOf(new Date())?P.date:ppNextSat()};
+const sDay=s=>s.day?dayT(s.day):s.created;
+const autoName=()=>`${ident().name} · ${fmtDate(dayT(evDay()),{day:'numeric',month:'long'})}`;
 const ppDate=v=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(v||'');if(!m)return null;const d=new Date(+m[1],m[2]-1,+m[3]);
   return{day:String(d.getDate()),month:d.toLocaleDateString('ar-SA-u-nu-latn-ca-gregory',{month:'long'}),wd:d.toLocaleDateString('ar-SA-u-nu-latn-ca-gregory',{weekday:'long'})}};
 const lastTour=()=>sessions.filter(s=>s.done&&isT(s)).sort((a,b)=>(b.finishedAt||b.created)-(a.finishedAt||a.created))[0];
@@ -532,7 +545,7 @@ let ppKind=null;
 const lastDone=k=>sessions.filter(s=>s.done&&(k==='tour')===isT(s)).sort((a,b)=>(b.finishedAt||b.created)-(a.finishedAt||a.created))[0];
 const pKind=()=>{if(ppKind)return ppKind;const a=lastDone('tour'),b=lastDone('friendly');if(!a)return 'friendly';if(!b)return 'tour';return (b.finishedAt||b.created)>(a.finishedAt||a.created)?'friendly':'tour'};
 const postTour=()=>(ppSid&&sessions.find(s=>s.id===ppSid&&s.done&&(pKind()==='tour')===isT(s)))||lastDone(pKind());
-const sName=s=>isT(s)?(s.name||'البطولة'):'لعب حبي · '+fmtDate(s.created,{day:'numeric',month:'long'});
+const sName=s=>isT(s)?(s.name||'البطولة'):'لعب حبي · '+fmtDate(sDay(s),{day:'numeric',month:'long'});
 const pn=(s,ri,id)=>{const sb=subOf(s,ri,id);return sb?sb.n:nm(s,id)};
 function closeMatches(s){const L=[];s.schedule.forEach((r,ri)=>r.m.forEach((m,mi)=>{const sc=s.scores[ri+'_'+mi];if(sc)L.push({ri,mi,m,sc,d:Math.abs(sc[0]-sc[1])})}));return L.sort((a,b)=>a.d-b.d||b.ri-a.ri||a.mi-b.mi)}
 
@@ -611,7 +624,7 @@ async function drawPost(type,fmt,o={}){
 
   /* ---- group photo ---- */
   if(type==='photo'){if(!photo){T('اختر صورة الشباب',W/2,H/2,{z:52,w:700,col:sa(.5),al:'center'});T('وتطلع بإطار '+(I.name||'نقطة'),W/2,H/2+64,{z:32,col:sa(.4),al:'center'})}
-    const n=s.players.length,dl=`${fmtDate(s.created,{weekday:'long',day:'numeric',month:'long'})} · ${n} لاعبين`;
+    const n=s.players.length,dl=`${fmtDate(sDay(s),{weekday:'long',day:'numeric',month:'long'})} · ${n} لاعبين`;
     const y=bot-(story?270:220);dot(R-12,y-24,12,LIME);
     T(isT(s)?sName(s):'لعب حبي',R,y+(story?96:84),{z:story?96:84,w:700,max:CW,min:40});T(dl,R,y+(story?172:152),{z:34,col:sa(.85),max:CW});
     return await done()}
@@ -645,8 +658,8 @@ async function drawPost(type,fmt,o={}){
     if(ln||P.venue)B.push([100,y=>{if(ln)T(ln,W/2,y+40,{z:38,w:700,al:'center',max:CW});if(P.venue)T(P.venue,W/2,y+92,{z:30,col:sa(.7),al:'center',max:CW})}]);
     if(n>0)reg();
   }else if(type==='winner'){
-    const a=rankFor(s).arr.filter(x=>x.mp&&!x.out),w=a[0]||{pts:0,avg:0},wdate=fmtDate(s.created,{weekday:'long',day:'numeric',month:'long'});
-    kick(isT(s)?'بطل '+(s.name||'البطولة'):'بطل الجلسة · '+fmtDate(s.created,{day:'numeric',month:'long'}));
+    const a=rankFor(s).arr.filter(x=>x.mp&&!x.out),w=a[0]||{pts:0,avg:0},wdate=fmtDate(sDay(s),{weekday:'long',day:'numeric',month:'long'});
+    kick(isT(s)?'بطل '+(s.name||'البطولة'):'بطل الجلسة · '+fmtDate(sDay(s),{day:'numeric',month:'long'}));
     if(!photo)B.push([story?300:230,y=>{const r=story?140:105,cx=W/2,cy=y+r+10;dot(cx,cy,r+26,'rgba(205,235,75,.15)');dot(cx,cy,r,LIME);T('1',cx,cy+r*.36,{z:r*1.05,w:700,col:INK,al:'center'})}]);
     B.push([story?150:130,y=>T(a[0]?ename(s,a[0]):'—',R,y+(story?120:105),{z:story?120:104,w:700,max:CW,min:40})]);
     B.push([50,y=>T(`${valOf(s,w)} ${unitOf(s,w)} · ${wdate}`,R,y+40,{z:36,col:sa(.8),max:CW})]);
@@ -672,7 +685,7 @@ async function drawPost(type,fmt,o={}){
   }else if(type==='nums'){
     const {arr}=standings(s),L=arr.filter(x=>x.mp),w=L.filter(x=>!x.out)[0],M=closeMatches(s),ptsAll=M.reduce((a,x)=>a+x.sc[0]+x.sc[1],0);
     kick(sName(s));
-    B.push([50,y=>T(fmtDate(s.created,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),R,y+38,{z:36,col:sa(.8),max:CW})]);
+    B.push([50,y=>T(fmtDate(sDay(s),{weekday:'long',day:'numeric',month:'long',year:'numeric'}),R,y+38,{z:36,col:sa(.8),max:CW})]);
     const bh=story?210:170,bw=(CW-16)/2;
     B.push([bh*2+16,y=>{[['لاعبين',s.players.length],['مباريات',M.length],['جولات',doneCount(s)],['نقطة انلعبت',ptsAll]].forEach(([k,v],i)=>big(i%2?X:X+bw+16,y+Math.floor(i/2)*(bh+16),bw,bh,k,String(v)))}]);
     if(w)B.push([story?160:140,y=>{const h=story?160:140;g.fillStyle=LIME;rr(X,y,CW,h,24);g.fill();T('البطل',R-28,y+44,{z:26,col:'rgba(16,38,59,.7)'});
@@ -703,7 +716,7 @@ function rOrg(){if(orgPage==='reg')return regPage();if(orgPage==='tpl')return tp
   const before=inTour(()=>{const at=active(),sch=at&&isT(at)?at:null,RL=(grp().reg&&grp().reg.list)||[],cap=regCap(),inn=RL.slice(0,cap),nv=vouchers().filter(v=>v.ok).length;
   return `<div class="sh"><span>قبل البطولة</span></div><div class="grp">${row('reg','التسجيل والدفع',RL.length?`${inn.length} من ${cap} مسجلين · ${inn.filter(e=>e.paid||e.free).length} دفعوا${RL.length>cap?` · ${RL.length-cap} انتظار`:''}`:'قائمة المسجلين والدفع والانتظار')}${row('announce','إعلان بطولة','التاريخ والوقت والمكان بالضغط')}${row('sched','جدول المباريات',sch?'صورة لكل لاعب، وصورة كاملة للقروب':'يشتغل بعد ما تولّد جدول البطولة',!sch)}${row('tpl','الرسائل الجاهزة','الدعوة، طلب الدفع، القوانين، تأكيد المستوى')}${row('vouch','المقاعد المجانية',nv?`${nv} ${nv===1?'لاعب عنده':'لاعبين عندهم'} مقعد مجاني`:'للثاني والثالث، صالحة 4 بطولات')}</div>`;});
   const PK=pKind(),TK=PK==='tour',both=lastDone('tour')&&lastDone('friendly');
-  const after=`<div class="sh"><span>بعد ${TK?'البطولة':'اللعب'}${lt?' · '+esc(TK?lt.name||'بطولة':fmtDate(lt.created,{day:'numeric',month:'long'})):''}</span>${lt&&sessions.filter(s=>s.done&&TK===isT(s)).length>1?`<button data-org="pick">${TK?'بطولة ثانية':'جلسة ثانية'}</button>`:''}</div>`+(both?`<div class="seg two wide kseg" style="margin-bottom:10px">${[['tour','بطولة'],['friendly','لعب حبي']].map(([k,l])=>`<button data-ppk="${k}" aria-pressed="${PK===k}">${l}</button>`).join('')}</div>`:'')+(lt?`<div class="grp">${row('winner','الفائز')}${row('card','بطاقة كل لاعب','ستوري باسمه ومركزه ونقاطه')}${row('nums',TK?'البطولة بالأرقام':'الجلسة بالأرقام')}${row('photo','صورة جماعية','صورتكم بإطار '+esc(I.name))}</div>`:'<div class="grp"><div class="pend">تظهر هنا بعد ما تنهي أول بطولة أو جلسة، وتتعبى تلقائياً من نتايجها.</div></div>');
+  const after=`<div class="sh"><span>بعد ${TK?'البطولة':'اللعب'}${lt?' · '+esc(TK?lt.name||'بطولة':fmtDate(sDay(lt),{day:'numeric',month:'long'})):''}</span>${lt&&sessions.filter(s=>s.done&&TK===isT(s)).length>1?`<button data-org="pick">${TK?'بطولة ثانية':'جلسة ثانية'}</button>`:''}</div>`+(both?`<div class="seg two wide kseg" style="margin-bottom:10px">${[['tour','بطولة'],['friendly','لعب حبي']].map(([k,l])=>`<button data-ppk="${k}" aria-pressed="${PK===k}">${l}</button>`).join('')}</div>`:'')+(lt?`<div class="grp">${row('winner','الفائز')}${row('card','بطاقة كل لاعب','ستوري باسمه ومركزه ونقاطه')}${row('nums',TK?'البطولة بالأرقام':'الجلسة بالأرقام')}${row('photo','صورة جماعية','صورتكم بإطار '+esc(I.name))}</div>`:'<div class="grp"><div class="pend">تظهر هنا بعد ما تنهي أول بطولة أو جلسة، وتتعبى تلقائياً من نتايجها.</div></div>');
   const set=`<div class="sh"><span>الإعدادات</span></div><div class="grp">${row('ident','الهوية',[I.name,I.handle,I.wa].filter(Boolean).map(x=>'<bdi>'+esc(x)+'</bdi>').join(' · '))}${row('roster','اللاعبين',`${roster.length} لاعبين في ${esc(grp().name)}`)}${row('groups','الجماعات',`${groups.length} ${groups.length===1?'جماعة':'جماعات'}`)}${db?'':DEMO?row('demox','الخروج من وضع التجربة','ترجع لبياناتك الحقيقية'):row('demo','وضع التجربة','جرّب المزايا أو اشرحها لأحد ببيانات وهمية، بدون ما تلمس بياناتك')}</div>
   ${db?'':`<div class="sh"><span>نسخة احتياطية</span></div><div class="grp">
    <div class="rw"><button class="lnk" id="backup">تنزيل نسخة</button><span class="gr sm" style="text-align:end">${(()=>{let lb=0;try{lb=+localStorage.getItem(LB)||0}catch(e){}return lb?'آخر نسخة: '+fmtDate(lb,{day:'numeric',month:'long'}):'ما فيه نسخة بعد'})()}</span></div>
@@ -768,7 +781,7 @@ function rosterSheet(){
   <p class="foot">اضغط على اسم اللاعب لملفه وإحصائياته.</p>
   <div style="margin-top:12px"><button class="btn sec" data-close="1">تم</button></div>`)}
 function tourPickSheet(){const TK=pKind()==='tour',L=sessions.filter(s=>s.done&&TK===isT(s)).sort((a,b)=>(b.finishedAt||b.created)-(a.finishedAt||a.created)),cur=postTour();
-  openSheet(`<h4>${TK?'اختر البطولة':'اختر الجلسة'}</h4><div class="grp">${L.map(s=>`<button class="rw orow" data-psid="${esc(s.id)}"><span class="gr"><b>${esc(TK?s.name||'بطولة':fmtLabel(s))}</b><div class="sm">${fmtDate(s.created,{weekday:'long',day:'numeric',month:'long'})} · ${s.players.length} لاعبين</div></span>${cur&&cur.id===s.id?'<span class="ok">✓</span>':''}</button>`).join('')}</div>
+  openSheet(`<h4>${TK?'اختر البطولة':'اختر الجلسة'}</h4><div class="grp">${L.map(s=>`<button class="rw orow" data-psid="${esc(s.id)}"><span class="gr"><b>${esc(TK?s.name||'بطولة':fmtLabel(s))}</b><div class="sm">${fmtDate(sDay(s),{weekday:'long',day:'numeric',month:'long'})} · ${s.players.length} لاعبين</div></span>${cur&&cur.id===s.id?'<span class="ok">✓</span>':''}</button>`).join('')}</div>
   <div style="margin-top:12px"><button class="btn sec" data-close="1">إغلاق</button></div>`)}
 function menuSheet(){const s=active();if(!s)return;const T=isT(s),dc=doneCount(s),f=fmtOf(s);
   openSheet(`<h4>${T?esc(s.name||'البطولة'):'خيارات الجلسة'}</h4><p>${dc} من ${total(s)} جولات</p><div class="grp">
@@ -969,18 +982,28 @@ function attSheet(){const s=active();attSel=attSel||new Set(act(s));restSel=rest
   <div class="chips ngrid ptiles">${here.map(p=>`<button class="chip" data-rst="${esc(p.id)}" aria-pressed="${restSel.has(p.id)}">${esc(p.name)}</button>`).join('')}</div>`:''}
   <p class="foot" style="text-align:center">${n<4?'لازم 4 حاضرين على الأقل':nx<4?'لازم 4 يلعبون الجولة الجاية على الأقل':`${n} حاضرين · ${c} ${c>1?'ملاعب':'ملعب'}${restSel.size?` · الجولة الجاية ${cn*4} يلعبون على ${cn} ${cn>1?'ملاعب':'ملعب'}`:''}`}</p>
   <div style="margin-top:10px"><button class="btn pri" id="attok" ${n<4||nx<4?'disabled':''}>طبّق وأعد التوزيع</button><button class="btn sec" data-close="1">إلغاء</button></div>`)}
+/* قبل أي نتيجة: المنسحب ينشال من البطولة، واللي بداله ياخذ مكانه باسمه وتنحسب له النقاط */
+const preStart=s=>!Object.keys(s.scores).length&&!Object.values(drOf(s)).some(Boolean);
+async function swapPlayer(s0,id,name){const s=clone(s0),g=grp();let p=roster.find(x=>x.name===name);
+  if(p&&s.players.includes(p.id)){toast(name+' موجود في البطولة');return false}
+  if(!p){p={id:'p'+uid(),name};roster.push(p);g.roster=roster}
+  const sw=x=>x===id?p.id:x;s.players=s.players.map(sw);if(s.active)s.active=s.active.map(sw);delete s.names[id];s.names[p.id]=name;
+  s.schedule.forEach(r=>{r.m=r.m.map(m=>m.map(t=>t.map(sw)));r.rest=r.rest.map(sw)});Object.values(s.subs||{}).forEach(r=>{delete r[id]});
+  const L=g.reg&&g.reg.list,i=L?L.findIndex(e=>e.id===id):-1;
+  if(i>=0){const e=L.find(x=>x.id===p.id)||{id:p.id,paid:0,at:Date.now(),free:null};L[i]=e;g.reg.list=L.filter((x,j)=>x!==e||j===i)}
+  await saveGroups();await saveSession(s);return true}
 function subSheet(){const s=active(),cur=Math.max(0,curRound(s));subSel=subSel||{ri:cur,id:null,w:false,name:''};const ri=subSel.ri,r=s.schedule[ri];
   if(!subSel.id){const inR=r.m.flatMap(m=>m.flat());
     openSheet(`<h4>بديل في الجولة ${ri+1}</h4><p>مين غايب أو تأخر؟ الجدول ما يتغير، والبديل يلعب مكانه.</p>
     <div class="chips ngrid">${inR.map(id=>{const sb=subOf(s,ri,id);return `<button class="chip" data-subp="${esc(id)}" style="${sb?'border:2px solid var(--orange)':''}">${esc(nm(s,id))}${sb?`<i class="stx">بداله ${esc(sb.n)}</i>`:''}</button>`}).join('')}</div>
     <p class="foot" style="text-align:center">نتيجة البديل تنحسب للاعب الأصلي كأنه لعب، والشريك والخصوم ياخذون نقاطهم عادي.</p>
     <div style="margin-top:10px"><button class="btn sec" data-close="1">إلغاء</button></div>`);return}
-  const id=subSel.id,sb=subOf(s,ri,id),others=roster.filter(p=>!s.players.includes(p.id));
+  const id=subSel.id,sb=subOf(s,ri,id),others=roster.filter(p=>!s.players.includes(p.id)),full=subSel.w&&preStart(s),opts=(full?[]:['المنظم']).concat(others.map(p=>p.name));if(full&&subSel.name==='المنظم')subSel.name='';
   openSheet(`<h4>${esc(nm(s,id))} · الجولة ${ri+1}</h4><p>${sb?`حالياً يلعب بداله ${esc(sb.n)}.`:'اختر البديل، أو اكتب اسمه.'}</p>
   <div class="seg two wide">${[[0,'هالجولة بس'],[1,'انسحب من البطولة']].map(([k,l])=>`<button data-subw="${k}" aria-pressed="${subSel.w===!!k}">${l}</button>`).join('')}</div>
-  <p class="foot" style="text-align:center;margin-bottom:10px">${subSel.w?'البديل يكمل مكانه كل الجولات الباقية، واللاعب ما ياخذ نقاط عنها وينزل آخر الترتيب.':`نتيجة البديل في هالجولة تنحسب لـ${esc(nm(s,id))}، ويرجع يلعب الجولة الجاية.`}</p>
-  <div class="chips ngrid ptiles">${['المنظم',...others.map(p=>p.name)].map(x=>`<button class="chip" data-subn="${esc(x)}" aria-pressed="${subSel.name===x}">${esc(x)}</button>`).join('')}</div>
-  <form class="attf" id="subf"><input id="subname" placeholder="اسم بديل ثاني" maxlength="30" enterkeyhint="done" aria-label="اسم البديل" value="${['المنظم',...others.map(p=>p.name)].includes(subSel.name)?'':esc(subSel.name)}"></form>
+  <p class="foot" style="text-align:center;margin-bottom:10px">${full?'البديل ياخذ مكانه من البداية باسمه، وتنحسب له النقاط ويدخل الترتيب.':subSel.w?'البديل يكمل مكانه كل الجولات الباقية، واللاعب ما ياخذ نقاط عنها وينزل آخر الترتيب.':`نتيجة البديل في هالجولة تنحسب لـ${esc(nm(s,id))}، ويرجع يلعب الجولة الجاية.`}</p>
+  <div class="chips ngrid ptiles">${opts.map(x=>`<button class="chip" data-subn="${esc(x)}" aria-pressed="${subSel.name===x}">${esc(x)}</button>`).join('')}</div>
+  <form class="attf" id="subf"><input id="subname" placeholder="اسم بديل ثاني" maxlength="30" enterkeyhint="done" aria-label="اسم البديل" value="${opts.includes(subSel.name)?'':esc(subSel.name)}"></form>
   <div style="margin-top:12px"><button class="btn pri" id="subok" ${subSel.name?'':'disabled'}>ثبّت البديل</button>${sb?`<button class="btn dng" id="subrm">رجّع ${esc(nm(s,id))}${sb.w?' للبطولة':''}</button>`:''}<button class="btn sec" id="subback">رجوع</button></div>`)}
 function pmText(s,id){const L=[],cnt={},mates=new Set();
   s.schedule.forEach((r,ri)=>{const mi=r.m.findIndex(m=>m.some(t=>t.includes(id)));
@@ -988,7 +1011,7 @@ function pmText(s,id){const L=[],cnt={},mates=new Set();
     const m=r.m[mi],ti=m[0].includes(id)?0:1,mate=m[ti].find(x=>x!==id),op=m[1-ti];mates.add(mate);op.forEach(x=>cnt[x]=(cnt[x]||0)+1);
     L.push(`الجولة ${ri+1} · ملعب ${mi+1}\nمعك: ${nm(s,mate)} · ضدك: ${op.map(x=>nm(s,x)).join(' و')}`)});
   const two=Object.keys(cnt).filter(x=>cnt[x]>1).map(x=>nm(s,x));
-  return `هلا ${nm(s,id)} 👋 هذا جدولك في ${s.name||'البطولة'}:\n\n${L.join('\n\n')}\n\nبتلعب مع ${mates.size} شركاء مختلفين${two.length?`، وبتواجه ${two.join(' و')} مرتين`:''}.\nبالتوفيق 🎾`}
+  return `هلا ${nm(s,id)} 👋 هذا جدولك في ${s.name||'البطولة'}:\n${s.day?`\n📅 ${fmtDate(sDay(s))}${s.time?`\n⏰ ${s.time}`:''}${s.venue?`\n📍 ${s.venue}`:''}\n`:''}\n${L.join('\n\n')}\n\nبتلعب مع ${mates.size} شركاء مختلفين${two.length?`، وبتواجه ${two.join(' و')} مرتين`:''}.\nبالتوفيق 🎾`}
 function msgSheet(){const s=active()||sessions.find(isT);if(!s)return;const ids=s.players.slice().sort((a,b)=>nm(s,a).localeCompare(nm(s,b),'ar'));if(!pmSel||!ids.includes(pmSel))pmSel=ids[0];
   openSheet(`<h4>رسائل وجداول اللاعبين</h4><p>اختر اللاعب، وأرسل له رسالته نص أو صورة.</p>
   <div class="pchips">${ids.map(id=>`<button data-pm="${esc(id)}" aria-pressed="${pmSel===id}">${esc(nm(s,id))}</button>`).join('')}</div>
@@ -1012,7 +1035,7 @@ async function startSession(teams){
   const ids=roster.filter(p=>present.has(p.id)).map(p=>p.id),names={};ids.forEach(id=>names[id]=roster.find(p=>p.id===id).name);
   const T=cfg.kind==='tour',f=fmtOf(cfg);if(!T){grp().fmt=f;await saveGroups()}
   const s={id:'s'+Date.now(),gid,created:Date.now(),startedAt:null,fmt:T?'am':(f.mode==='fixed'?'am':f.fmt),mode:T?'rot':f.mode,count:T?'pts':f.count,games:f.games,bal:!T&&f.bal,players:ids,active:ids.slice(),names,courts:cfg._c,booked:cfg._c,points:f.points,booking:cfg.booking,total:cfg._R,scores:{},done:false,schedule:[]};
-  if(T)Object.assign(s,{kind:'tour',venue:(PP||(PP=ppLoad())).venue,name:cfg.tname.trim()||autoName(),roundLen:tRoundMin(f.points),subs:{}});
+  if(T)Object.assign(s,{kind:'tour',venue:(PP||(PP=ppLoad())).venue,day:evDay(),time:PP.time,name:cfg.tname.trim()||autoName(),roundLen:tRoundMin(f.points),subs:{}});
   if(teams){s.teams=teams.map(t=>t.slice());s.schedule=genFixed(s.teams,s.courts,cfg._R)}
   else if(s.fmt==='mex')s.schedule=genSchedule(ids,cfg._c,1).rounds.map(r=>({m:r.m,rest:r.rest}));
   else{const rt=s.bal?ratings().r:null;s.schedule=genSchedule(ids,cfg._c,cfg._R,T?400:null,rt?{rating:rt}:null).rounds.map(r=>({m:r.m,rest:r.rest}))}
@@ -1114,7 +1137,9 @@ document.addEventListener('click',async e=>{
   if(d.subw!=null){subSel.w=d.subw==='1';subSheet();return}
   if(d.subn){subSel.name=d.subn;subSheet();return}
   if(b.id==='subback'){subSel.id=null;subSheet();return}
-  if(b.id==='subok'||b.id==='subrm'){const prev=active(),s=clone(prev),{ri,id}=subSel,nmv=(subSel.name||'').trim();if(b.id==='subok'&&!nmv)return;s.subs=s.subs||{};
+  if(b.id==='subok'||b.id==='subrm'){const prev=active(),s=clone(prev),{ri,id}=subSel,nmv=(subSel.name||'').trim();if(b.id==='subok'&&!nmv)return;
+    if(b.id==='subok'&&subSel.w&&preStart(prev)){const who=nm(prev,id);if(await swapPlayer(prev,id,nmv)){subSel=null;closeSheet();toast(`${nmv} دخل مكان ${who}`)}return}
+    s.subs=s.subs||{};
     const old=subOf(s,ri,id),to=b.id==='subok'?(subSel.w?s.schedule.length:ri+1):(old&&old.w?s.schedule.length:ri+1);
     for(let r=ri;r<to;r++){s.subs[r]=s.subs[r]||{};if(b.id==='subok')s.subs[r][id]={n:nmv,w:subSel.w?1:0};else delete s.subs[r][id]}
     if(b.id==='subok'&&!subSel.w){for(let r=ri+1;r<s.schedule.length;r++){const x=subOf(s,r,id);if(x&&x.w)delete s.subs[r][id]}}
@@ -1165,7 +1190,7 @@ document.addEventListener('click',async e=>{
   if(d.prof){profile(d.prof);return}
   if(b.id==='finish'||b.id==='finish2'){closeSheet();const s=active();if(!s)return;if(doneCount(s)<total(s)&&d.sure!=='1'){askSure(b,'باقي جولات، متأكد؟');return}
     const c=clone(s);c.done=true;c.finishedAt=Date.now();if(isT(c)&&grp().reg&&grp().reg.list.length){c.reg=grp().reg.list.map(x=>Object.assign({},x));grp().reg={list:[]};await saveGroups()}tmr=null;tSave();present=new Set();undoSnap=clone(s);const fr=isTourG(grp())&&lastFr();await saveSession(c);tab='board';render();if(fr){backTo={id:fr};setLG(fr)}window.scrollTo(0,0);toast(isT(c)?'انتهت البطولة':'انتهت الجلسة',true);return}
-  if(b.id==='cancel'){if(d.sure!=='1'){askSure(b,doneCount(active())?'بتنمسح النتايج، متأكد؟':'متأكد؟');return}const s=active();if(!s)return;const T=isT(s);closeSheet();present=new Set(s.players);tmr=null;tSave();if(SY&&SY.sid===s.id)syStop();if(VW&&VW.sid===s.id){VW=null;vwSave()}undoSnap=clone(s);const fr=isTourG(grp())&&lastFr();await delSession(s.id);if(fr)switchGroup(fr);toast(T?'انلغت البطولة':'انلغت الجلسة',true);return}
+  if(b.id==='cancel'){if(d.sure!=='1'){askSure(b,doneCount(active())?'بتنمسح النتايج، متأكد؟':'متأكد؟');return}const s=active();if(!s)return;const T=isT(s);closeSheet();present=new Set(s.players);tmr=null;tSave();if(SY&&SY.sid===s.id)syStop();if(VW&&VW.sid===s.id){VW.gid=s.gid||'g1';vwSave()}undoSnap=clone(s);const fr=isTourG(grp())&&lastFr();await delSession(s.id);if(fr)switchGroup(fr);toast(T?'انلغت البطولة':'انلغت الجلسة',true);return}
   if(d.del){if(d.sure!=='1'){d.sure='1';b.textContent='تأكيد الحذف';return}roster=roster.filter(p=>p.id!==d.del);present.delete(d.del);await saveRoster();return}
   if(d.ren){const p=roster.find(x=>x.id===d.ren),row=b.closest('[data-row]');row.innerHTML=`<form class="gr" data-renf="${esc(p.id)}" style="display:flex;gap:8px"><input value="${esc(p.name)}" maxlength="30" style="flex:1;border:0;background:var(--fill);border-radius:8px;padding:0 10px;font-size:17px;min-height:36px"><button class="lnk">حفظ</button></form>`;row.querySelector('input').focus();return}
   if(d.hopen){histOpen=d.hopen;render();window.scrollTo(0,0);return}
@@ -1259,6 +1284,7 @@ async function guestTick(){
     doc={s:sv('s'),a:{},g:{},h:Object.fromEntries(Object.entries(D).map(([k,v])=>[fk(k),JSON.stringify({v,m:''})]))}}}else doc=await fsGet(code);
   if(!doc||!doc.s){syNet.miss=true;if(!groups.length)safeRender();return}
   syNet.miss=false;const s=JSON.parse(doc.s);
+  if(VIEWC){syNet.gone=!!s.gone;if(s.gone){if(syLast!==doc.s){syLast=doc.s;groups=[];allSessions=[];drafts={};applyGroup();lsSave();safeRender()}return}}
   if(JOIN){syDetect();Object.keys(JOIN.pend).forEach(k=>{const a=+(doc.a[fk(k)]||0);if(JOIN.pend[k].sent&&a>=JOIN.pend[k].t)delete JOIN.pend[k]});sySave()}
   const D={};Object.entries(doc.h).forEach(([f,raw])=>{try{const e=JSON.parse(raw),k=kf(f);if(!s.scores[k]&&(VIEWC||e.m===msig(s,k)))D[k]=e.v}catch(_){}});
   if(JOIN)Object.entries(JOIN.pend).forEach(([k,e])=>{if(e.m===msig(s,k))D[k]=e.v});
@@ -1275,7 +1301,7 @@ function syBar(){if(!GUEST&&!(SY&&active()&&SY.sid===active().id))return '';
   const n=JOIN?Object.keys(JOIN.pend).length:0,off=syNet.ok===false;
   const t=syNet.miss?'الكود ما له بطولة شغّالة. تأكد منه.':off?(JOIN&&n?`ما فيه نت. ${n} نتيجة محفوظة عندك وبتنرسل لما يرجع.`:'ما فيه نت. التطبيق شغّال وبيتحدّث لما يرجع.'):syNet.ok==null?'جاري الربط…':JOIN?(n?'يرسل…':'مربوط · نتايجك توصل للمنظّم'):VIEWC?'عرض مباشر · يتحدث تلقائياً':'مربوط · كود '+SY.code;
   return `<div class="grp" id="sybar"><div class="rw"><span class="gr sm"><i class="sydot ${off||syNet.miss?'off':syNet.ok?'on':''}"></i>${esc(t)}</span>${GUEST?`<button class="lnk sm" id="syexit">خروج</button>`:`<button class="lnk sm" id="sybtn">التفاصيل</button>`}</div></div>`}
-function syGuestWait(){return syBar()+`<p class="mute" style="margin:20px 4px">${syNet.miss?'':'جاري جلب البطولة…'}</p>`}
+function syGuestWait(){return syBar()+`<p class="mute" style="margin:20px 4px">${syNet.miss?'':syNet.gone?'المنظّم يجهّز جدول جديد. خلّ الصفحة مفتوحة وبيطلع لك هنا.':'جاري جلب البطولة…'}</p>`}
 function sySheet(){const s=active();if(!s)return;const on=SY&&SY.sid===s.id;
   if(!on){openSheet(`<h4>ربط جوال ثاني</h4><p>يطلع لك كود ورابط. اللي معك (مثل أحمد) يفتح الرابط من جواله ويسجّل نتايج ملعبه، وتوصلك هنا تلقائياً. لو سجّلتوا نفس المباراة بنتيجتين مختلفة، نتيجتك أنت هي اللي تمشي. حفظ الجولة يبقى من جوالك.</p><p class="sm mute">ما ينرفع إلا الأسماء والنتايج. الجوالات والفلوس تبقى عندك.</p><div class="ract"><button class="btn pri" id="systart">ابدأ الربط</button><button class="btn sec" data-close="1">إغلاق</button></div>`);return}
   openSheet(`<h4>مربوط</h4><p>الكود</p><div class="sycode">${SY.code}</div><p class="sm mute">${syNet.ok===false?'ما فيه نت الحين. التطبيق شغّال عادي.':syNet.ok?'متصل':'جاري الاتصال…'}</p><div class="grp">
@@ -1293,7 +1319,7 @@ const vwNet={ok:null,busy:false};
 const rnd=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return [...a].map(x=>x.toString(16).padStart(2,'0')).join('')};
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()}
 const vwLink=c=>VIEW_HOME+'?w='+c;
-function vwPub(s){const D={},drafts=drOf(s);if(!s.done)Object.keys(drafts).forEach(k=>{if(!s.scores[k]&&drafts[k])D[k]=drafts[k]});return pubS(s)+'\u0001'+JSON.stringify(D)}
+function vwPub(s){if(!s)return '{"gone":1}\u0001{}';const D={},drafts=drOf(s);if(!s.done)Object.keys(drafts).forEach(k=>{if(!s.scores[k]&&drafts[k])D[k]=drafts[k]});return pubS(s)+'\u0001'+JSON.stringify(D)}
 async function vwWrite(s,first){const [S,D]=vwPub(s).split('\u0001'),nx=rnd(16),f={s:fsStr(S),d:fsStr(D),t:fsStr(Date.now()),h:fsStr(await sha(nx))},paths=['s','d','t','h'];
   if(!first){f.x=fsStr(VW.cur);paths.push('x')}
   VW.pend=nx;vwSave();
@@ -1303,10 +1329,13 @@ async function vwWrite(s,first){const [S,D]=vwPub(s).split('\u0001'),nx=rnd(16),
   if(first&&(r.status===409||r.status===403||r.status===400)){VW.code=String(Math.floor(1e5+Math.random()*9e5));vwSave();return false}
   if(r.status===403&&VW.pend&&VW.prev!==VW.pend){VW.prev=VW.pend;VW.cur=VW.pend;VW.pend=null;vwSave()} // الكتابة السابقة وصلت بس الرد ضاع
   throw new Error('view '+r.status)}
-async function vwTick(){if(!VW||vwNet.busy||!VWB())return;const s=allSessions.find(x=>x.id===VW.sid);if(!s){VW=null;vwSave();return}
+async function vwTick(){if(!VW||vwNet.busy||!VWB())return;let s=allSessions.find(x=>x.id===VW.sid);
+  // انلغت البطولة: الرابط يبقى، اللاعبين يشوفون «يتجهز جدول جديد»، وأول جدول جديد في نفس الجماعة ياخذ الرابط
+  if(s){if(!VW.gid){VW.gid=s.gid||'g1';vwSave()}}
+  else{if(!VW.gid||!VW.made){VW=null;vwSave();return}s=openS().find(x=>(x.gid||'g1')===VW.gid)||null;if(s){VW.sid=s.id;vwSave()}}
   if(VW.made&&vwPub(s)===VW.last)return; // يبقى مربوط بعد الإنهاء: «تراجع» وتعديل النتيجة يوصلون للاعبين
   vwNet.busy=true;try{if(!VW.made){if(await vwWrite(s,true)){VW.made=1;vwSave()}}else await vwWrite(s,false);vwNet.ok=true}catch(e){vwNet.ok=false}vwNet.busy=false}
-function vwSheet(){const s=active();if(!s)return;const on=VW&&VW.sid===s.id,T=isT(s);
+function vwSheet(){const s=active();if(!s)return;vwTick();const on=VW&&VW.sid===s.id,T=isT(s);
   if(!on){openSheet(`<h4>رابط العرض للاعبين</h4><p>رابط يفتحه أي أحد من جواله أو على تابلت: يختار اسمه ويشوف ملعبه ومبارياته ومركزه، ومعها كل الجولات والترتيب. يتحدث تلقائياً.</p><p class="sm mute">ما يقدر يعدّل شي. وما يوصله إلا الأسماء والنتايج لهذي ${T?'البطولة':'الجلسة'} بس: لا جوالات، ولا تسجيل ودفع، ولا السجل.</p><div class="ract"><button class="btn pri" id="vwstart">أنشئ الرابط</button><button class="btn sec" data-close="1">إغلاق</button></div>`);return}
   const L=vwLink(VW.code);
   openSheet(`<h4>رابط العرض للاعبين</h4><div class="sycode" dir="ltr" style="font-size:17px;letter-spacing:0">${esc(L.replace('https://',''))}</div><p class="sm mute">${vwNet.ok===false?'ما فيه نت الحين، بيتحدث لما يرجع.':VW.made?'شغّال · يتحدث تلقائياً':'جاري التجهيز…'}</p><div class="grp">
@@ -1469,7 +1498,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 /* ---------- boot ---------- */
 function startLocal(msg){mode='local';
-  lsLoad();
+  lsLoad();drLoad();
   try{localStorage.setItem('_t','1');localStorage.removeItem('_t')}catch(e){msg='المتصفح مانع الحفظ. افتح التطبيق من أيقونة الشاشة الرئيسية.'}
   note(msg||'');render()}
 if(!inClaude){

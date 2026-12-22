@@ -133,9 +133,9 @@ addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#pmw
 
 /* ---------- الهيدر: العين، وضع التجربة، الإعدادات ---------- */
 var eye=$('#eyeBtn'),demo=$('#demoBtn');
-function hdrState(){eye.classList.toggle('on',UX.HIDE);demo.classList.toggle('demo-on',!!A().DEMO);demo.title=A().DEMO?'وضع التجربة شغّال · اضغط للخروج':'وضع التجربة (بيانات وهمية)';}
+function hdrState(){eye.classList.toggle('on',UX.HIDE);demo.hidden=!A().DEMO;demo.classList.toggle('demo-on',!!A().DEMO);demo.title='وضع التجربة شغّال · اضغط للخروج';}
 eye.onclick=function(){UX.toggleHide();hdrState();UX.toast(UX.HIDE?'الأرقام مخفية':'الأرقام ظاهرة');};
-demo.onclick=function(){A().setDemo(!A().DEMO);};
+demo.onclick=function(){A().setDemo(false);}; // الدخول من ⚙ بس، والزر يظهر داخل وضع التجربة للخروج
 var I={pal:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.3"/><circle cx="12" cy="7.5" r="1.3"/><circle cx="15.5" cy="10" r="1.3"/><path d="M12 21a3 3 0 0 1 0-6h1.5a2 2 0 0 0 0-4"/></svg>',
   id:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.5 16.5c.8-1.6 2-2.3 3.5-2.3s2.7.7 3.5 2.3M15 10h3M15 13h3"/></svg>',
   pp:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg>',
