@@ -1,0 +1,1 @@
+(function(){try{var t=localStorage.getItem('theme')||'nuqta',m=localStorage.getItem('mode')||'auto',h=document.documentElement,d=m==='dark'||(m!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);if(t!=='mint')h.setAttribute('data-theme',t);if(d)h.classList.add('dark');}catch(e){}})();

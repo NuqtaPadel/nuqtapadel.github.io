@@ -1,0 +1,2 @@
+(function(){var q=new URLSearchParams(location.search);if(!/^nuqtapadel\./i.test(location.hostname))return;var b=document.getElementById('bname');if(b)b.textContent='نقطة';if(q.get('w'))return;
+var w=document.querySelector('.wrap');if(!w)return;w.innerHTML='<div class="land"><img src="icon-512.png" alt="" width="120" height="120"><h1>نقطة</h1><p>بطولات بادل اجتماعية</p><p class="sm">عندك رابط بطولة؟ افتحه من رسالة المنظّم.</p><a class="btn pri" href="https://instagram.com/nuqtapadel" rel="noopener">تابعنا في إنستقرام</a></div>';})();
