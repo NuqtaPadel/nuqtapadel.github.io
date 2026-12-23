@@ -93,7 +93,7 @@ function orgTrim(v){var kill=false;[].slice.call(v.children).forEach(function(el
   secs.forEach(function(s,i){var t=$('span',s.els[0]),lbl=t?t.textContent.split(' · ')[0]:'قسم '+(i+1);var g='o'+i;s.els.forEach(function(e){e.dataset.g=g;});var b=mk('button',null,lbl.replace('البطولة','').trim()||lbl);b.type='button';b.dataset.g=g;b.onclick=function(){UX.setSub('org',g);};sub.append(b);});
   v.prepend(sub);var keep=UX.SUB.org;UX.setSub('org',keep&&$('[data-g="'+keep+'"]',sub)?keep:'o0');}
 
-/* ---------- إخفاء الأرقام (زر العين): الجوالات والفلوس، مو النتائج ---------- */
+/* ---------- إخفاء الأرقام (من ⚙): الجوالات والفلوس، مو النتائج ---------- */
 function hideNums(v){if(!UX.HIDE)return;var a=A();if(a.tab!=='org')return;
   var roots=a.orgPage==='money'?[v]:$$('[data-org=money] .sm',v);
   roots.forEach(function(r){var w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT),n,L=[];while((n=w.nextNode()))L.push(n);
@@ -133,11 +133,15 @@ addEventListener('click',function(e){if(navigator.onLine)return;var b=e.target.c
 // بعد «إرسال بالواتساب» يجهّز اللاعب اللي بعده
 addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#pmwa')&&navigator.onLine)setTimeout(X.msgNext,600);},true);
 
-/* ---------- الهيدر: العين، وضع التجربة، الإعدادات ---------- */
-var eye=$('#eyeBtn'),demo=$('#demoBtn');
-function hdrState(){eye.classList.toggle('on',UX.HIDE);demo.hidden=!A().DEMO;demo.classList.toggle('demo-on',!!A().DEMO);demo.title='وضع التجربة شغّال · اضغط للخروج';}
-eye.onclick=function(){UX.toggleHide();hdrState();UX.toast(UX.HIDE?'الأرقام مخفية':'الأرقام ظاهرة');};
-demo.onclick=function(){A().setDemo(false);}; // الدخول من ⚙ بس، والزر يظهر داخل وضع التجربة للخروج
+/* ---------- الهيدر: وضع التجربة، الإعدادات ---------- */
+var demo=$('#demoBtn'),armT=0;
+function hdrState(){var d=!!A().DEMO,t=d?'وضع التجربة شغّال · اضغط للخروج':'وضع التجربة';demo.classList.toggle('demo-on',d);demo.title=t;demo.setAttribute('aria-label',t);}
+function playing(){try{return JSON.parse(A().snap()).allSessions.some(function(s){return !s.done;});}catch(e){return false;}}
+function disarm(){clearTimeout(armT);armT=0;demo.classList.remove('arm');}
+// لو فيه لعب شغّال: الدخول بضغطتين، عشان ضغطة بالغلط ما تخفي الجدول وقت البطولة
+demo.onclick=function(){var a=A();if(a.DEMO){a.setDemo(false);return;}
+  if(!armT&&playing()){demo.classList.add('arm');armT=setTimeout(disarm,3000);UX.toast('فيه لعب شغّال · اضغط مرة ثانية لوضع التجربة');return;}
+  disarm();a.setDemo(true);};
 var I={pal:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.3"/><circle cx="12" cy="7.5" r="1.3"/><circle cx="15.5" cy="10" r="1.3"/><path d="M12 21a3 3 0 0 1 0-6h1.5a2 2 0 0 0 0-4"/></svg>',
   id:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.5 16.5c.8-1.6 2-2.3 3.5-2.3s2.7.7 3.5 2.3M15 10h3M15 13h3"/></svg>',
   pp:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg>',
@@ -145,12 +149,13 @@ var I={pal:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="
   msg:'<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>',
   dl:'<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   ul:'<svg viewBox="0 0 24 24"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg>',
+  eye:'<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   play:'<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>'};
 function setSheet(){var a=A(),ph=innerWidth<760;
   var row=function(k,ic,c,t,v){return '<button class="si" type="button" data-sx="'+k+'"><span class="sgi'+(c?' '+c:'')+'">'+I[ic]+'</span><span class="sgt">'+t+'</span>'+(v?'<span class="sgv">'+v+'</span>':'')+'<span class="sgc">‹</span></button>';};
   a.openSheet('<h4>الإعدادات</h4><div class="setv">'+
     (a.GUEST?'':'<div class="sgh">نقطة</div><div class="sgl">'+row('ident','id','','الهوية')+row('roster','pp','c2','اللاعبين')+row('groups','gr','','الجماعات')+(a.fmtName?row('fmt','play','c3','طريقة اللعب الحبي',a.fmtName):'')+row('tpl','msg','c2','الرسائل الجاهزة')+'</div>')+
-    (a.GUEST&&!a.JOINED?'':'<div class="sgh">البيانات</div><div class="sgl">'+(a.GUEST?(a.JOINED?row('syleave','pp','c3','الخروج من البطولة المشتركة'):''):(a.SYNC?row('acct','gr','c2','ربط أجهزتي',a.ACCT?'مربوط':'جوال، تابلت، ماك')+row('syjoin','pp','c2','الانضمام بكود','تسجيل نتايج من جوالك'):'')+row('demo','play','c3',a.DEMO?'الخروج من وضع التجربة':'وضع التجربة',a.DEMO?'شغّال':'بيانات وهمية'))+(a.db||a.GUEST?'':row('backup','dl','c4','تنزيل نسخة احتياطية')+'<label class="si"><span class="sgi c4">'+I.ul+'</span><span class="sgt">استرجاع نسخة</span><span class="sgc">‹</span><input type="file" id="restore" accept="application/json,.json"></label>')+'</div>')+
+    (a.GUEST&&!a.JOINED?'':'<div class="sgh">البيانات</div><div class="sgl">'+(a.GUEST?(a.JOINED?row('syleave','pp','c3','الخروج من البطولة المشتركة'):''):(a.SYNC?row('acct','gr','c2','ربط أجهزتي',a.ACCT?'مربوط':'جوال، تابلت، ماك')+row('syjoin','pp','c2','الانضمام بكود','تسجيل نتايج من جوالك'):'')+row('hide','eye','','إخفاء الجوالات والمبالغ',UX.HIDE?'مخفية':'ظاهرة')+row('demo','play','c3',a.DEMO?'الخروج من وضع التجربة':'وضع التجربة',a.DEMO?'شغّال':'بيانات وهمية'))+(a.db||a.GUEST?'':row('backup','dl','c4','تنزيل نسخة احتياطية')+'<label class="si"><span class="sgi c4">'+I.ul+'</span><span class="sgt">استرجاع نسخة</span><span class="sgc">‹</span><input type="file" id="restore" accept="application/json,.json"></label>')+'</div>')+
     '<div class="sgh">المظهر</div><div class="sgl"><button class="si" type="button" data-sx="theme" aria-expanded="false"><span class="sgi">'+I.pal+'</span><span class="sgt">الألوان والوضع الليلي</span><span class="sgc thch">⌄</span></button><div class="frm" id="thpick" hidden></div></div>'+
     (a.db||a.GUEST?'':'<p class="m">البيانات محفوظة على هذا الجهاز بس. خذ نسخة كل فترة، وقبل ما تغيّر الجوال.</p>')+
     (ph?'':'<p class="m">اختصارات: 1–4 الصفحات · N لاعب جديد · Enter احفظ الجولة · ← → بين الملاعب · Esc يقفل</p>')+
@@ -159,6 +164,7 @@ function setSheet(){var a=A(),ph=innerWidth<760;
 $('#setBtn').onclick=setSheet;
 sheet.addEventListener('click',function(e){var b=e.target.closest('[data-sx]');if(!b)return;var k=b.dataset.sx,a=A();
   if(k==='theme'){var tp=$('#thpick');tp.hidden=!tp.hidden;b.setAttribute('aria-expanded',String(!tp.hidden));$('.thch',b).textContent=tp.hidden?'⌄':'⌃';if(!tp.hidden)setTimeout(function(){tp.scrollIntoView({block:'nearest',behavior:'smooth'})},30);return;}
+  if(k==='hide'){UX.toggleHide();$('.sgv',b).textContent=UX.HIDE?'مخفية':'ظاهرة';return;}
   if(k==='fmt'){a.fmtSheet();return;}
   if(k==='ident')a.identSheet();else if(k==='roster')a.rosterSheet();else if(k==='groups')a.groupSheet();
   else if(k==='tpl'){closeSheet();a.go('org','tpl');}else if(k==='demo')a.setDemo(!a.DEMO);else if(k==='syjoin')a.joinSheet();else if(k==='acct')a.acSheet();else if(k==='syleave')a.syLeave();else if(k==='backup'){a.backup();}});

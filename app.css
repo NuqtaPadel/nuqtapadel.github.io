@@ -301,7 +301,7 @@ html.noscr body.tabtop .undo{bottom:auto;top:8px} /* ورقة مفتوحة: فو
 }
 @media (min-height:540px) and (max-height:620px){.psheet:has(>#pmtxt)>p{display:none}.psheet>#pmtxt{min-height:100px}}
 
-/* إخفاء الأرقام (زر العين) */
+/* إخفاء الأرقام (من ⚙) */
 body.hideamt .priv{filter:blur(6px)}
 body.hideamt input[inputmode=tel]{-webkit-text-security:disc;filter:blur(4px)}
 
@@ -347,7 +347,9 @@ html:not(.viewer) .tabs [data-t=me]{display:none!important}.tabs [data-t=me]{ord
 .mepk{margin:18px 4px 14px}.mepk h2{margin:0;font-size:24px}.mepk p{margin:4px 0 0;color:var(--sub);font-size:15px}
 .chips.ngrid.mech .chip{height:auto;min-height:52px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;padding:6px 8px;font-weight:700}
 
-#demoBtn[hidden]{display:none}
+#demoBtn.arm{background:color-mix(in srgb,#b45309 22%,transparent);color:#b45309}
+html.dark #demoBtn.arm{color:#f5a04c}
+body:not(.tabtop):has(#demoBtn.arm) .undo{top:calc(68px + env(safe-area-inset-top))} /* تحت الزر، عشان ما يغطي الضغطة الثانية */
 
 /* نتيجة يرسلها اللاعب: زر في بطاقة «أنا»، وشريط الاعتماد عند المنظّم */
 .mesnd{margin-top:14px}.mesnd p{font-size:15px;line-height:1.5;margin:0 0 8px}.mesnd .btn{background:var(--on-acc);color:var(--acc)}
