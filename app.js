@@ -221,7 +221,7 @@ function render0(){
   document.querySelectorAll('.tabs button').forEach(b=>{b.setAttribute('aria-selected',b.dataset.t===tab);b.classList.toggle('on',b.dataset.t===tab)});
   ['play','board','hist','org','me'].forEach(id=>{const v=$('#v-'+id);v.hidden=id!==tab;if(id!==tab)v.innerHTML=''});
   $('#ttl').textContent=TITLES[tab];$('#bar').textContent=TITLES[tab]+(groups.length?' · '+grp().name:'');const gb=$('#gname');if(gb)gb.textContent=groups.length?grp().name:'الجماعات';{const bn=groups.length&&(grp().brand||{}).name;$('#bname').innerHTML=bn?'<b>'+esc(bn)+'</b>':'بادل <b>سوشل</b>'}
-  if(mode==='wait'){$('#v-'+tab).innerHTML='<p class="mute" style="margin:20px 4px">جاري التحميل…</p>';return}
+  if(mode==='wait'){$('#v-'+tab).innerHTML=`<p class="mute ldc">${LDB}جاري التحميل…</p>`;return}
   if(!groups.length){$('#v-'+tab).innerHTML=GUEST?syGuestWait():onboard();return}
   if((GUEST&&(tab==='hist'||tab==='org'))||(tab==='me'&&!VIEWC)){tab='play';return render0()}
   if(!GUEST)kindSync();
@@ -302,18 +302,21 @@ function rSetup(){
 
 function scoreBtns(s,ri,mi,ti){const k=ri+'_'+mi,sc=drafts[k]||s.scores[k],v=sc&&sc[ti]!=null&&sc[ti]!==''?sc[ti]:null,o=sc?sc[1-ti]:null;
   const cls=v==null?'':(o!=null&&v>o?'win':'v');return `<button class="sc ${cls}" data-pick="${k}" data-i="${ti}" aria-label="نقاط الفريق">${v==null?'—':esc(v)}</button>`}
+const LDB='<i class="ldb" aria-hidden="true"></i>'; // كورة الانتظار
+const wnS=(s,ri,mi,ti)=>{const x=drafts[ri+'_'+mi]||s.scores[ri+'_'+mi];return x&&x[0]!=null&&x[1]!=null&&x[0]!==''&&x[1]!==''&&+x[ti]>+x[1-ti]?' wn':''};
+const rkey=o=>esc(o.team?tkey(o.team):o.id);
 const side=(s,t,ri)=>t.map(id=>{const sb=subOf(s,ri,id);return sb?`<span class="sbn">${esc(sb.n)}<i class="stx">بدل ${esc(nm(s,id))}</i></span>`:`<span>${esc(nm(s,id))}</span>`}).join('');
 function matchHTML(s,ri){const r=s.schedule[ri];return r.m.map((m,mi)=>`<div class="mt"><div class="ct">ملعب ${mi+1}</div>
-  <div class="duel"><div class="side"><div class="nmz">${side(s,m[0],ri)}</div>${scoreBtns(s,ri,mi,0)}</div><div class="vsx">ضد</div><div class="side"><div class="nmz">${side(s,m[1],ri)}</div>${scoreBtns(s,ri,mi,1)}</div></div>${inStrip(s,ri,mi)}</div>`).join('')+(r.rest.length?`<div class="rest">راحة: ${r.rest.map(id=>esc(nm(s,id))).join('، ')}</div>`:'')}
+  <div class="duel"><div class="side${wnS(s,ri,mi,0)}"><div class="nmz">${side(s,m[0],ri)}</div>${scoreBtns(s,ri,mi,0)}</div><div class="vsx">ضد</div><div class="side${wnS(s,ri,mi,1)}"><div class="nmz">${side(s,m[1],ri)}</div>${scoreBtns(s,ri,mi,1)}</div></div>${inStrip(s,ri,mi)}</div>`).join('')+(r.rest.length?`<div class="rest">راحة: ${r.rest.map(id=>esc(nm(s,id))).join('، ')}</div>`:'')}
 /* ترتيب مختصر تحت تقدم الجولة: الآيباد والماك بس (app.css يخفيه بالجوال) */
 function sideRank(s){const {arr,eq}=rankFor(s),any=arr.some(o=>o.mp);
-  return `<div class="sh srank"><span>الترتيب</span>${any?`<span>${arr[0].team?'فوز':eq?unitW(fmtOf(s),2):'معدل'}</span>`:''}</div><div class="grp srank">${any?arr.map((o,i)=>`<div class="rw"><span class="rk ${i<2&&o.mp?'k'+(i+1):''}">${i+1}</span><span class="gr">${enb(s,o)}</span><b class="big">${o.team?o.w:eq?o.pts:o.avg.toFixed(1)}</b></div>`).join(''):'<div class="pend">يطلع بعد ما تحفظ أول جولة.</div>'}</div>`}
+  return `<div class="sh srank"><span>الترتيب</span>${any?`<span>${arr[0].team?'فوز':eq?unitW(fmtOf(s),2):'معدل'}</span>`:''}</div><div class="grp srank rkl">${any?arr.map((o,i)=>`<div class="rw" data-k="${rkey(o)}"><span class="rk ${i<2&&o.mp?'k'+(i+1):''}">${i+1}</span><span class="gr">${enb(s,o)}</span><b class="big" data-n>${o.team?o.w:eq?o.pts:o.avg.toFixed(1)}</b></div>`).join(''):'<div class="pend">يطلع بعد ما تحفظ أول جولة.</div>'}</div>`}
 function rPlay(){
   const s=active();if(!s){if(GUEST){$('#v-play').innerHTML=syBar()+'<div class="grp"><div class="pend">خلصت البطولة. شوف «الترتيب».</div></div>';return}return rSetup()}
   const R=total(s),dc=doneCount(s),cur=curRound(s),tp=tips(s);
   const T=isT(s);
   let h=`<div class="sh"><span>${T?esc(s.name||'بطولة')+' · '+s.points+' نقطة':fmtDate(sDay(s))+' · '+esc(fmtLabel(s))}</span><span class="shb">${T?'<button id="subbtn">بديل لاعب</button>':s.mode==='fixed'?'':`<button id="editp">الحاضرين (${act(s).length})</button>`}</span></div>
-  ${syBar()}<div class="grp"><div style="padding:12px 16px"><div style="display:flex;justify-content:space-between"><b>${dc>=R?'خلصت الجولات':'الجولة '+((cur>=0?cur:dc)+1)+' من '+R}</b><span class="mute">${dc}/${R}</span></div><div class="prog"><i style="width:${Math.min(100,dc/R*100)}%"></i></div></div>
+  ${syBar()}<div class="grp"><div style="padding:12px 16px"><div style="display:flex;justify-content:space-between"><b>${dc>=R?'خلصت الجولات':'الجولة '+((cur>=0?cur:dc)+1)+' من '+R}</b><span class="mute">${dc}/${R}</span></div><div class="prog segs">${Array.from({length:R},(_,i)=>`<i${i<s.schedule.length&&roundDone(s,i)?' class="on"':''}></i>`).join('')}</div></div>
   ${tp.map(x=>`<div class="rw"><span class="gr" style="font-size:15px">${esc(x)}</span></div>`).join('')}</div>${sideRank(s)}`;
   if(cur>=0){
     h+=`<div class="sh"><span>الجولة الحالية</span></div><div class="grp rnd" id="r${cur}">
@@ -339,7 +342,7 @@ function podium(s,arr,eq){const t=arr.slice(0,3);if(!t[0]||!t[0].mp)return '';
   const pz=r=>isT(s)&&s.prizes&&s.prizes[r-1]?`<div class="prz">${esc(s.prizes[r-1])}</div>`:'';
   const col=(o,r)=>o?`<div class="r${r}"><div class="n" style="white-space:normal;line-height:1.25">${enb(s,o)}</div><div class="p">${evalue(s,o,eq)}</div>${pz(r)}<div class="blk">${r}</div></div>`:'<div></div>';
   return `<div class="grp"><div class="pod">${col(t[1],2)}${col(t[0],1)}${col(t[2],3)}</div></div>`}
-function tableRows(s,arr,eq){const f=fmtOf(s);return `<div class="grp">${arr.map((o,i)=>`<div class="rw"><span class="rk ${i<2&&o.mp?'k'+(i+1):''}">${i+1}</span><span class="gr">${enb(s,o)}${o.out?'<span class="tag out">انسحب</span>':o.ab?`<span class="tag">بديل ${o.ab>1?o.ab+' جولات':'جولة'}</span>`:''}<div class="sm">${o.mp} مباريات · ${o.w}-${o.d}-${o.l} · ${o.diff>0?'+':''}${o.diff}${o.team?` · ${o.pts} ${unitW(f,o.pts)}`:''}</div></span><span style="text-align:end"><div class="big">${o.team?o.w:eq?o.pts:o.avg.toFixed(1)}</div><div class="sm">${o.team?'فوز':eq?unitW(f,o.pts):'معدل'}</div></span></div>`).join('')}</div>
+function tableRows(s,arr,eq){const f=fmtOf(s);return `<div class="grp rkl">${arr.map((o,i)=>`<div class="rw" data-k="${rkey(o)}"><span class="rk ${i<2&&o.mp?'k'+(i+1):''}">${i+1}</span><span class="gr">${enb(s,o)}${o.out?'<span class="tag out">انسحب</span>':o.ab?`<span class="tag">بديل ${o.ab>1?o.ab+' جولات':'جولة'}</span>`:''}<div class="sm">${o.mp} مباريات · ${o.w}-${o.d}-${o.l} · ${o.diff>0?'+':''}${o.diff}${o.team?` · ${o.pts} ${unitW(f,o.pts)}`:''}</div></span><span style="text-align:end"><div class="big" data-n>${o.team?o.w:eq?o.pts:o.avg.toFixed(1)}</div><div class="sm">${o.team?'فوز':eq?unitW(f,o.pts):'معدل'}</div></span></div>`).join('')}</div>
   <p class="foot">ف-ت-خ: فوز-تعادل-خسارة · الرقم بعدها فارق ${f.count==='pts'?'النقاط':'الأشواط'}${arr[0]&&arr[0].team?' · الترتيب بالفوز ثم الفارق':''} ${isT(s)?' · التعادل يُكسر بالانتصارات ثم المواجهة المباشرة، وعلى المراكز اللي لها جوايز بنقطة حاسمة':''} · اضغط الاسم لملف اللاعب</p>`}
 function rBoard(){
   const s=active()||sessions[0];
@@ -488,7 +491,7 @@ async function makeImage(s,fmt){
 }
 let imgURL=null;
 async function shareSheet(s){
-  openSheet(`<h4>مشاركة الترتيب</h4><p>جاري تجهيز الصورة…</p><div style="margin-top:10px"><button class="btn sec" data-close="1">إغلاق</button></div>`);
+  openSheet(`<h4>مشاركة الترتيب</h4><p class="ldc">${LDB}جاري تجهيز الصورة…</p><div style="margin-top:10px"><button class="btn sec" data-close="1">إغلاق</button></div>`);
   let blob=null;try{blob=await makeImage(s,shFmt)}catch(e){}
   if(imgURL)URL.revokeObjectURL(imgURL);imgURL=blob?URL.createObjectURL(blob):null;
   const file=blob?new File([blob],shFmt==='story'?'padel-standings-story.png':'padel-standings.png',{type:'image/png'}):null;
@@ -718,6 +721,7 @@ async function drawPost(type,fmt,o={}){
     if(chart){const h=story?Math.max(270,Math.min(420,bot-40-top-54-B.reduce((t,b)=>t+b[0],0)-(MS?0:44)-6*34)):280;B.push([h,y=>{g.fillStyle=sa(.07);rr(X,y,CW,h,24);g.fill();T('مركزك بعد كل جولة',R-28,y+(story?54:46),{z:story?36:26,col:sa(story?.75:.6)});
       const P=RP.path,xr=R-64,xl=X+64,yt=y+(story?138:112),yb=y+h-(story?86:74),px=i=>xr-(xr-xl)*i/(P.length-1),py=v=>yt+(yb-yt)*(v-1)/Math.max(1,RP.n-1);
       g.strokeStyle=sa(.14);g.lineWidth=2;[1,RP.n].forEach(v=>{g.beginPath();g.moveTo(X+28,py(v));g.lineTo(R-28,py(v));g.stroke()});
+      if(o.chart){const cv=document.createElement('canvas');cv.width=CW;cv.height=h;cv.getContext('2d').drawImage(c,X,y,CW,h,0,0,CW,h);o.chart({cover:cv,x:X,y,w:CW,h,W,H,from:30/CW,to:1-30/CW})}
       g.strokeStyle=LIME;g.lineWidth=6;g.lineJoin=g.lineCap='round';g.beginPath();let on=false;P.forEach((v,i)=>{if(!v)return;on?g.lineTo(px(i),py(v)):g.moveTo(px(i),py(v));on=true});g.stroke();
       const f=P.findIndex(v=>v),z=P.length-1;P.forEach((v,i)=>{T(String(i+1),px(i),y+h-24,{z:story?32:22,col:sa(story?.65:.5),al:'center'});if(!v)return;const e=i===f||i===z;dot(px(i),py(v),e?(story?17:13):(story?10:8),LIME);if(e)T(String(v),px(i),py(v)-(story?28:24),{z:story?46:32,w:700,al:'center'})})}])}
     if(!story||!MS)B.push([44,y=>T('شكراً على مشاركتك، نشوفك في الجاية',W/2,y+34,{z:story?38:30,col:sa(story?.75:.65),al:'center',max:CW})]);
@@ -739,7 +743,7 @@ async function shareBlob(b,name){const bs=(Array.isArray(b)?b:[b]).filter(Boolea
   const files=bs.map((x,i)=>{let n=bs.length>1?name.replace(/(\.\w+)$/,`-${i+1}$1`):name;if(x.type==='image/jpeg')n=n.replace(/\.png$/,'.jpg');return new File([x],n,{type:x.type||'image/png'})});
   if(navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files});return}catch(e){if(e&&e.name==='AbortError')return}}
   files.forEach((f,i)=>setTimeout(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)},i*400));toast(files.length>1?`انحفظت ${files.length} صور`:'انحفظت الصورة')}
-async function imgSheet(title,mk,name,back){openSheet(`<h4>${esc(title)}</h4><p>جاري تجهيز الصورة…</p><div style="margin-top:10px"><button class="btn sec" data-close="1">إغلاق</button></div>`);
+async function imgSheet(title,mk,name,back){openSheet(`<h4>${esc(title)}</h4><p class="ldc">${LDB}جاري تجهيز الصورة…</p><div style="margin-top:10px"><button class="btn sec" data-close="1">إغلاق</button></div>`);
   let b=null;try{b=await mk()}catch(e){console.error(e)}if(!$('#sheetbg').classList.contains('on'))return;
   if(!b){$('#sheet').innerHTML=`<div class="grab"></div><h4>${esc(title)}</h4><p>ما قدرت أجهز الصورة.</p><button class="btn sec" data-close="1">إغلاق</button>`;return}
   (imgSheet.urls||[]).forEach(u=>URL.revokeObjectURL(u));const bs=Array.isArray(b)?b:[b];imgSheet.urls=bs.map(x=>URL.createObjectURL(x));imgSheet.blob=b;imgSheet.fname=name;
@@ -764,7 +768,7 @@ function rOrg(){if(orgPage==='reg')return regPage();if(orgPage==='tpl')return tp
 function ppPage(){const t=orgPage,s=postTour();ppT=t;if(AFTER.includes(t)&&!s){orgPage=null;return rOrg()}
   $('#v-org').innerHTML=`<button class="back" data-orgback="1">‹ ${AFTER.includes(t)?isT(s)?'صور البطولة':'صور الجلسة':'المنظّم'}</button>
   <div class="sh"><span>${t==='nums'&&!isT(s)?'الجلسة بالأرقام':PPN[t]}${AFTER.includes(t)?' · '+esc(sName(s)):''}</span></div>
-  <div class="ppv" id="ppst"></div><div id="phct"></div>
+  <div class="ppv" id="ppst">${LDB}</div><div id="phct"></div>
   <div style="margin-top:12px"><button class="btn pri" id="ppshare">مشاركة / حفظ</button></div>
   <div id="ppctl"></div>`;
   ppBlob=null;ppCtl();ppDraw()}
@@ -968,7 +972,7 @@ function regPage(){const R=regOf(),cap=regCap(),P=PP||(PP=ppLoad()),d=ppDate(P.d
   $('#v-org').innerHTML=`<button class="back" data-orgback="1">‹ المنظّم</button>
   <div class="sh"><span>التسجيل${d?' · '+esc(d.wd+' '+d.day+' '+d.month):''}</span><button data-org="announce">${cap} مقعد · تغيير</button></div>
   <div class="stats"><div class="stat"><b>${inn.length}/${cap}</b><span>مسجلين</span></div><div class="stat"><b>${paid}</b><span>دفعوا</span></div><div class="stat"><b>${wait.length}</b><span>انتظار</span></div></div>
-  <div class="sh"><span>المقاعد</span></div><div class="grp">${inn.map(rowE).join('')||'<div class="pend">اضغط على أسماء اللي يسجلون تحت، بترتيب تسجيلهم.</div>'}</div>
+  <div class="sh"><span>المقاعد</span></div><div class="balls" role="img" aria-label="دفعوا ${paid} من ${cap}">${Array.from({length:cap},(_,i)=>`<i${i<paid?' class="on"':''}></i>`).join('')}</div><div class="grp">${inn.map(rowE).join('')||'<div class="pend">اضغط على أسماء اللي يسجلون تحت، بترتيب تسجيلهم.</div>'}</div>
   ${wait.length?`<div class="sh"><span>قائمة الانتظار</span></div><div class="grp">${wait.map((e,i)=>rowE(e,cap+i)).join('')}</div><p class="foot">إذا أحد من المقاعد انشال، أول واحد في الانتظار يطلع مكانه تلقائياً.</p>`:''}
   <div class="sh"><span>سجّل لاعب</span></div><div class="chips ngrid">${avail.map(p=>`<button class="chip" data-rgadd="${esc(p.id)}">${esc(p.name)}</button>`).join('')}${addOpen?`<form class="addf" id="rgaddf"><input id="rgnew" placeholder="اسم اللاعب" maxlength="30" aria-label="اسم اللاعب" enterkeyhint="done"><button>أضف</button></form>`:'<button class="chip nadd" id="rgaddtile">+ لاعب جديد</button>'}</div>
   <div style="margin-top:22px"><button class="btn pri" id="rggo" ${inn.length>=4?'':'disabled'}>ولّد جدول البطولة بالمسجلين (${inn.length})</button>
@@ -1165,7 +1169,7 @@ async function saveRound(ri){
 function nextHTML(s){const cur=curRound(s),{arr,eq}=rankFor(s),R=total(s),dc=doneCount(s);
   const r=cur>=0?s.schedule[cur]:null;
   const m=r?`<div class="sh"><span>الجولة ${cur+1} من ${R}</span></div><div class="grp">${r.m.map((m,mi)=>`<div class="rw"><span class="sm" style="flex:none">ملعب ${mi+1}</span><span class="gr" style="font-size:15px"><b>${teamR(s,m[0],cur)}</b> <span class="sm">ضد</span> <b>${teamR(s,m[1],cur)}</b></span></div>`).join('')}${r.rest.length?`<div class="rw"><span class="gr sm">راحة: ${r.rest.map(id=>esc(nm(s,id))).join('، ')}</span></div>`:''}</div>`:'';
-  const t=`<div class="sh"><span>${cur>=0?`الترتيب بعد ${dc} ${dc===1?'جولة':'جولات'}`:'الترتيب النهائي'}</span></div><div class="grp">${arr.filter(o=>o.mp).map((o,i)=>`<div class="rw" style="min-height:42px"><span class="rk ${i<2?'k'+(i+1):''}">${i+1}</span><span class="gr">${esc(ename(s,o))}${o.out?'<span class="tag out">انسحب</span>':''}</span><b style="font-variant-numeric:tabular-nums">${o.team?o.w+' فوز':evalue(s,o,eq)}</b></div>`).join('')}</div>`;
+  const t=`<div class="sh"><span>${cur>=0?`الترتيب بعد ${dc} ${dc===1?'جولة':'جولات'}`:'الترتيب النهائي'}</span></div><div class="grp rkl">${arr.filter(o=>o.mp).map((o,i)=>`<div class="rw" data-k="${rkey(o)}" style="min-height:42px"><span class="rk ${i<2?'k'+(i+1):''}">${i+1}</span><span class="gr">${esc(ename(s,o))}${o.out?'<span class="tag out">انسحب</span>':''}</span><b data-n style="font-variant-numeric:tabular-nums">${o.team?o.w+' فوز':evalue(s,o,eq)}</b></div>`).join('')}</div>`;
   return{m,t,cur}}
 function nextSheet(s){if(!s)return;const {m,t,cur}=nextHTML(s);
   openSheet(`<h4>${cur>=0?'الجولة الجاية':'خلصت الجولات 🎉'}</h4><p>${cur>=0?'المباريات الجاية والترتيب الحين.':'أنهِ الجلسة عشان تنحفظ في السجل.'}</p>${m}${t}
@@ -1286,7 +1290,8 @@ document.addEventListener('click',async e=>{
   if(d.st){const x=+d.d;if(d.st==='courts'){cfg.courts=Math.max(1,cfg._c+x);cfg.rounds=null}else if(d.st==='points'){cfg.points=Math.max(4,Math.min(40,cfg.points+x));if(cfg.kind==='tour'){cfg.rounds=null;cfg.absent=null}}else if(d.st==='games')cfg.games=Math.max(2,Math.min(9,cfg.games+x));else if(d.st==='absent')cfg.absent=Math.max(0,Math.min(cfg.points,cfg._ab+x));else cfg.rounds=Math.max(1,Math.min(30,cfg._R+x));if(fmtOpen)fmtSheet();else render();return}
   if(b.id==='fit'){let R=cfg._R;if(cfg.count==='pts')while(cfg.points>8&&estMin(cfg,R)>cfg.booking)cfg.points-=4;while(R>1&&estMin(cfg,R)>cfg.booking)R--;cfg.rounds=R;render();return}
   if(b.id==='addtile'){addOpen=true;render();const i=$('#newn2');i&&i.focus();return}
-  if(b.id==='go'){if(cfg.mode==='fixed'&&cfg.kind!=='tour'){tb={pairs:[],pick:null};teamSheet();return}b.disabled=true;b.textContent='جاري التجهيز…';await new Promise(r=>setTimeout(r,30));await startSession(null);return}
+  if(b.id==='go'){if(cfg.mode==='fixed'&&cfg.kind!=='tour'){tb={pairs:[],pick:null};teamSheet();return}btnBusy(b,'جاري التجهيز…');await new Promise(r=>setTimeout(r,90)); // وقت كافي تبدأ الكورة تنط قبل حساب الجدول
+    await startSession(null);return}
   if(d.pick){if(fmtOf(active()).count==='set'){setW=null;setSheet(d.pick)}else pickSheet(d.pick,+d.i);return}
   if(d.num!=null){const s=active();const k=d.k,i=+d.i,v=+d.num,cur=drafts[k]||(s.scores[k]?s.scores[k].slice():[null,null]);
     const f=fmtOf(s);cur[i]=v;if(f.count==='pts'){if(v<=s.points)cur[1-i]=s.points-v}else if(f.count==='games'){if(v<f.games)cur[1-i]=f.games;else if(cur[1-i]===f.games)cur[1-i]=null}
@@ -1428,7 +1433,7 @@ function syBar(){if(!GUEST&&!(SY&&active()&&SY.sid===active().id))return '';
   const n=JOIN?Object.keys(JOIN.pend).length:0,off=syNet.ok===false;
   const t=syNet.miss?'الكود ما له بطولة شغّالة. تأكد منه.':off?(JOIN&&n?`ما فيه نت. ${n} نتيجة محفوظة عندك وبتنرسل لما يرجع.`:'ما فيه نت. التطبيق شغّال وبيتحدّث لما يرجع.'):syNet.ok==null?'جاري الربط…':JOIN?(n?'يرسل…':'مربوط · نتايجك توصل للمنظّم'):VIEWC?'عرض مباشر · يتحدث تلقائياً':'مربوط · كود '+SY.code;
   return `<div class="grp" id="sybar"><div class="rw"><span class="gr sm"><i class="sydot ${off||syNet.miss?'off':syNet.ok?'on':''}"></i>${esc(t)}</span>${GUEST?`<button class="lnk sm" id="syexit">خروج</button>`:`<button class="lnk sm" id="sybtn">التفاصيل</button>`}</div></div>`}
-function syGuestWait(){return syBar()+`<p class="mute" style="margin:20px 4px">${syNet.miss?'':syNet.gone?'المنظّم يجهّز جدول جديد. خلّ الصفحة مفتوحة وبيطلع لك هنا.':'جاري جلب البطولة…'}</p>`}
+function syGuestWait(){return syBar()+`<p class="mute${syNet.miss||syNet.gone?'':' ldc'}" style="margin:20px 4px">${syNet.miss?'':syNet.gone?'المنظّم يجهّز جدول جديد. خلّ الصفحة مفتوحة وبيطلع لك هنا.':LDB+'جاري جلب البطولة…'}</p>`}
 function sySheet(){const s=active();if(!s)return;const on=SY&&SY.sid===s.id;
   if(!on){openSheet(`<h4>ربط جوال ثاني</h4><p>يطلع لك كود ورابط. اللي معك (مثل أحمد) يفتح الرابط من جواله ويسجّل نتايج ملعبه، وتوصلك هنا تلقائياً. لو سجّلتوا نفس المباراة بنتيجتين مختلفة، نتيجتك أنت هي اللي تمشي. حفظ الجولة يبقى من جوالك.</p><p class="sm mute">ما ينرفع إلا الأسماء والنتايج. الجوالات والفلوس تبقى عندك.</p><div class="ract"><button class="btn pri" id="systart">ابدأ الربط</button><button class="btn sec" data-close="1">إغلاق</button></div>`);return}
   openSheet(`<h4>مربوط</h4><p>الكود</p><div class="sycode">${SY.code}</div><p class="sm mute">${syNet.ok===false?'ما فيه نت الحين. التطبيق شغّال عادي.':syNet.ok?'متصل':'جاري الاتصال…'}</p><div class="grp">
@@ -1562,15 +1567,15 @@ function rMe(){const v=$('#v-me'),s=active()||sessions[0];if(!s){v.innerHTML=syG
   const X=s.schedule.map((r,i)=>meRound(s,i,me)),n=s.schedule.length,c=curRound(s),ord=c<0?[]:Array.from({length:n},(_,k)=>(c+k)%n).filter(i=>!roundDone(s,i));
   const ob=me.id&&rankFor(s).arr.find(o=>o.team?o.team.includes(me.id):o.id===me.id),hasCard=s.done&&ob&&ob.mp&&!ob.out;
   const who=`<div class="mewho"><b>${esc(me.n)}</b><button class="lnk" id="mechg">تغيير الاسم</button></div>`;
-  const cardH=hasCard?`<div class="sh"><span>بطاقتي</span></div><div class="ppv"><img class="shimg" id="mecard" alt="بطاقة ${esc(me.n)}"></div><div style="margin-top:12px"><button class="btn pri" id="meshare">شارك بطاقتك في ستوريك</button></div>`:'';
+  const cardH=hasCard?`<div class="sh"><span>بطاقتي</span></div><div class="ppv">${LDB}<img class="shimg" id="mecard" alt="بطاقة ${esc(me.n)}"></div><div style="margin-top:12px"><button class="btn pri" id="meshare">شارك بطاقتك في ستوريك</button></div>`:'';
   v.innerHTML=who+(s.done?`<div class="mecd"><div class="mek">${esc(sName(s))}</div><div class="meh">خلصت ${meGame(s)}، شكراً على مشاركتك</div></div>`:syBar()+meHero(s,me,X,ord))+meRank(s,me)+cardH+meSched(s,me,X);
   if(hasCard)meDraw(s,me)}
 /* البطاقة تنرسم مرة وحدة لكل نتيجة، والرسم الجاي للصفحة ياخذها جاهزة */
 async function meDraw(s,me){const key=JSON.stringify([s.id,me.id,me.n,s.scores,s.subs,s.dec,s.decs,s.name,s._b,s._h,s._l,s._tc]);
   if(meCard.key!==key){if(meCard.url)URL.revokeObjectURL(meCard.url);const c=meCard={key};
-    try{c.blob=await drawPost('card','story',{s,pid:me.id});if(c.blob)c.url=URL.createObjectURL(c.blob)}catch(e){console.error(e)}
+    try{c.blob=await drawPost('card','story',{s,pid:me.id,chart:x=>{c.ch=x}});if(c.blob)c.url=URL.createObjectURL(c.blob)}catch(e){console.error(e)}
     if(meCard!==c){if(c.url)URL.revokeObjectURL(c.url);return}}
-  const im=$('#mecard');if(im&&meCard.url)im.src=meCard.url}
+  const im=$('#mecard');if(im&&meCard.url){const l=im.parentNode.querySelector('.ldb');if(l)l.remove();im.src=meCard.url;if(window.MOTION)MOTION.chart(im,meCard.ch,meCard.key)}}
 if(VIEWC)document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,s=active()||sessions[0];
   if(d.me&&s)meSet({c:VIEWC,id:d.me,n:nm(s,d.me)});else if(d.mesub)meSet({c:VIEWC,n:d.mesub});
   else if(b.id==='mewatch'){meSet({watch:1});tab='play'}else if(b.id==='mechg')meSet(null);
@@ -1707,6 +1712,9 @@ if(!inClaude){
 window.APP={fmtSheet,get fmtName(){if(!groups.length||isTourG(grp()))return '';const f=fmtOf(Object.assign({},cfg,grp().fmt||{}));return f.mode==='fixed'?'فرق ثابتة':f.fmt==='mex'?'مكسيكانو':'أمريكانو'},get tab(){return tab},get orgPage(){return orgPage},get db(){return db},DEMO,GUEST,get JOINED(){return !!JOIN},get ACCT(){return !!AC},acSheet,get SYNC(){return !!SYB()},joinSheet,syLeave,render,openSheet,closeSheet,toast,identSheet,rosterSheet,groupSheet,setDemo,backup,
   get unpaid(){try{const g=farTour()||grp(),L=(g&&g.reg&&g.reg.list)||[];return L.slice(0,regCap()).filter(e=>!(e.paid||e.free)).length}catch(e){return 0}},
   go(t,op){if(t==='org'&&op)toTour();tab=t;if(op!==undefined)orgPage=op;render();window.scrollTo(0,0)},
+  // للحركات (motion.js): قراءة بس
+  mot(){if(!groups.length)return null;const a=active(),s=a||sessions[0];if(!s)return{sid:null,gid};const {arr,eq}=rankFor(s),u=arr[0]&&arr[0].team?'w':eq?'p':'a';
+    return{sid:s.id,gid,live:!!a,guest:GUEST,created:s.created,scored:Object.keys(s.scores).length>0,cur:curRound(s),who:ME&&ME.n||null,rank:{sid:s.id,u,rows:arr.map(o=>[o.team?tkey(o.team):o.id,o.team?o.w:eq?o.pts:o.avg])}}},
   snap(){return JSON.stringify({groups,allSessions})},
   restore(j){const o=JSON.parse(j);groups=o.groups;allSessions=o.allSessions;applyGroup();lsSave();render()}};
 }

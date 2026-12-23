@@ -44,20 +44,29 @@ X.msgNext=function(){var chips=$$('.pchips button[data-pm]',sheet),i=chips.findI
 
 /* ---------- ملاعب الجولة الحالية: بطاقة وحدة بالجوال، شبكة بالماك ---------- */
 var mtIdx={},mtDone={};
-function courts(v){var r=$$('.rnd',v).filter(function(x){return $('.rhead',x);})[0];if(!r)return;
+// بعد ما تكتمل نتيجة ملعب نوقف عليه لحظة عشان تتأكد منها، ثم ننتقل للي بعده. لو لمست البطاقة قبلها ما تتغير تحت إصبعك
+var ADV=null,advT=0,HOLD_MT=600;
+function advStop(){ADV=null;clearTimeout(advT);}
+document.addEventListener('pointerdown',function(e){if(ADV&&e.target.closest&&e.target.closest('.rnd.pager'))clearTimeout(advT);},true);
+document.addEventListener('pointercancel',function(){if(ADV)ADV.arm();},true);
+document.addEventListener('click',function(e){if(ADV&&e.isTrusted&&e.target.closest&&e.target.closest('.rnd.pager'))advStop();},true);
+function courts(v){X.court=null;var r=$$('.rnd',v).filter(function(x){return $('.rhead',x);})[0];if(!r)return;
   r.classList.add('pager');var sv=$('[data-save]',r);if(sv)sv.classList.add('pok');
   var mts=$$(':scope>.mt',r);if(!mts.length)return;var box=mk('div','mts');mts[0].before(box);mts.forEach(function(m){box.append(m);});
   if(innerWidth>=760||mts.length<2)return;
   var key=r.id,st=mts.map(function(m){return $$('.sc.v,.sc.win',m).length>=2;}),i=mtIdx[key];
   if(i==null||i>=mts.length){i=st.indexOf(false);if(i<0)i=0;}
-  var pr=mtDone[key];if(pr&&pr[i]===false&&st[i]){var n=-1;for(var j=1;j<mts.length;j++){var k=(i+j)%mts.length;if(!st[k]){n=k;break;}}if(n>=0)i=n;}
+  var pr=mtDone[key];if(pr&&pr[i]===false&&st[i]){var n=-1;for(var j=1;j<mts.length;j++){var k=(i+j)%mts.length;if(!st[k]){n=k;break;}}if(n>=0){if(window.MOTION&&MOTION.on())ADV={key:key,from:i,at:Date.now()+HOLD_MT};else i=n;}}
   mtDone[key]=st;
   var nav=mk('div','pnav'),pv=mk('button','dsb','→'),nx=mk('button','dsb','←'),t=mk('span','pnt'),dots=mk('div','mdots');pv.type=nx.type='button';pv.setAttribute('aria-label','الملعب السابق');nx.setAttribute('aria-label','الملعب التالي');
   var wt=mts.map(function(m){return !!$('.insub',m);}),go=mk('button','inother');go.type='button';
-  function show(){mtIdx[key]=i;var w=wt.findIndex(function(x,j){return x&&j!==i;});go.hidden=w<0;go.textContent='وصلت نتيجة من ملعب '+(w+1)+' ‹';go.onclick=function(){i=w;show();};mts.forEach(function(m,j){m.classList.toggle('mhide',j!==i);});pv.disabled=i===0;nx.disabled=i>=mts.length-1;
+  function show(){mtIdx[key]=i;var w=wt.findIndex(function(x,j){return x&&j!==i;});go.hidden=w<0;go.textContent='وصلت نتيجة من ملعب '+(w+1)+' ‹';go.onclick=function(){advStop();i=w;show();};mts.forEach(function(m,j){m.classList.toggle('mhide',j!==i);});pv.disabled=i===0;nx.disabled=i>=mts.length-1;
     var left=st.filter(function(d){return !d;}).length;t.textContent='ملعب '+(i+1)+' من '+mts.length+(left?' · باقي '+left:' · كلها جاهزة ✓');
     dots.replaceChildren.apply(dots,st.map(function(d,j){var e=mk('i',(d?'ok':'')+(j===i?' cur':''));return e;}));}
-  pv.onclick=function(){if(i>0){i--;show();}};nx.onclick=function(){if(i<mts.length-1){i++;show();}};
+  pv.onclick=function(){advStop();if(i>0){i--;show();}};nx.onclick=function(){advStop();if(i<mts.length-1){i++;show();}};
+  X.court=function(j){if(j!==i&&j>=0&&j<mts.length){advStop();i=j;show();}};
+  clearTimeout(advT);if(ADV&&(ADV.key!==key||ADV.from!==i||!st[i]))ADV=null;
+  if(ADV){ADV.arm=function(){clearTimeout(advT);advT=setTimeout(function(){if(!ADV)return;ADV=null;for(var j=1;j<mts.length;j++){var k=(i+j)%mts.length;if(!st[k]){i=k;show();if(mts[k].animate&&MOTION.on())mts[k].animate([{transform:'translateX(-32px)',opacity:.3},{transform:'none',opacity:1}],{duration:220,easing:'ease-out'});return;}}},Math.max(0,ADV.at-Date.now()));};ADV.arm();}
   nav.append(pv,t,nx);box.before(nav,go);box.after(dots);show();}
 
 /* ---------- الماك والتابلت: الأقسام بأعمدة، وكل عمود يتمرر لحاله ---------- */
@@ -111,7 +120,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){$$(
 X.after=function(tab){var v=document.getElementById('v-'+tab);if(!v)return;
   syncSeg(v);if(tab==='play'){courts(v);names(v);}layout(v,tab);hideNums(v);
   var b=$('#tabs [data-t=org]'),n=A().unpaid,bd=b&&$('.badge',b);if(b){if(n>0){if(!bd){bd=mk('span','badge');b.append(bd);}bd.textContent=n;}else if(bd)bd.remove();}
-  UX.fitLater();};
+  UX.fitLater();if(window.MOTION)MOTION.after(tab);};
 addEventListener('resize',function(){var w=innerWidth>=760;if(w!==wideNow){wideNow=w;A().render();}});
 
 /* ---------- «تراجع» لكل حفظ/تعديل/حذف ---------- */
