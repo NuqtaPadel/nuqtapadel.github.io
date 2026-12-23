@@ -600,7 +600,20 @@ async function fsBlobs(s){const pg=fsPages(s),out=[];for(let i=0;i<pg.length;i++
 /* صورة لكل صفحة (الفائز لحاله والجماعية لحالها)، ومكانها وتكبيرها لحال في البوست والستوري.
    adj={k,u,v}: k=1 تعبّي الإطار، وأقل منها تطلع الصورة كاملة. u,v = نقطة الصورة اللي في نص الإطار */
 const PH={},phKey=(t,s)=>t+'|'+(s?s.id:''),phOf=(t,s)=>PH[phKey(t,s)]||null;
-const phBox=(t,f)=>({w:1080,h:t==='winner'?(f==='story'?1000:680):f==='story'?1920:1350});
+const phBox=(t,f)=>({w:1080,h:f==='story'?1920:1350});
+/* لوح الزجاج في صورة الفائز: يغبّش اللي وراه، ويغمق لحاله إذا الصورة فاتحة عشان الاسم ينقرأ دايماً.
+   التغبيش بالحساب على نسخة صغيرة (Safari ما يدعم filter في الكانفس)، ونفسه في المعاينة والصورة النهائية */
+const glBox=f=>f==='story'?{x:56,y:1190,w:968,h:510,r:52}:{x:56,y:848,w:968,h:446,r:48};
+function glPaint(g,f){const b=glBox(f),q=g.canvas.width/1080,w=121,h=Math.round(b.h/8),c=document.createElement('canvas'),m=document.createElement('canvas');
+  m.width=w*4;m.height=h*4;const k=m.getContext('2d');k.imageSmoothingQuality='high';k.drawImage(g.canvas,b.x*q,b.y*q,b.w*q,b.h*q,0,0,m.width,m.height);
+  c.width=w;c.height=h;const z=c.getContext('2d',{willReadFrequently:true});z.imageSmoothingQuality='high';z.drawImage(m,0,0,w,h);
+  const I=z.getImageData(0,0,w,h),d=I.data,R=3,line=(o,st,n)=>{const v=new Float32Array(n),at=i=>v[i<0?0:i>=n?n-1:i];for(let ch=0;ch<3;ch++){for(let i=0;i<n;i++)v[i]=d[o+i*st+ch];let t=0;for(let i=-R;i<=R;i++)t+=at(i);for(let i=0;i<n;i++){d[o+i*st+ch]=t/(2*R+1);t+=at(i+R+1)-at(i-R)}}};
+  for(let j=0;j<3;j++){for(let y=0;y<h;y++)line(y*w*4,4,w);for(let x=0;x<w;x++)line(x*4,w*4,h)}
+  let L=0;for(let i=0;i<d.length;i+=4){const l=.3*d[i]+.59*d[i+1]+.11*d[i+2];for(let ch=0;ch<3;ch++)d[i+ch]=l+(d[i+ch]-l)*1.35;L=Math.max(L,l)}
+  z.putImageData(I,0,0);const a=.46+.32*Math.min(1,Math.max(0,(L-90)/165)),rr=(x,y,w,h,r)=>{g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h)};
+  g.save();rr(b.x,b.y,b.w,b.h,b.r);g.clip();g.imageSmoothingQuality='high';g.drawImage(c,b.x,b.y,b.w,b.h);
+  g.fillStyle=`rgba(255,255,255,${.09*(1-L/255)})`;g.fillRect(b.x,b.y,b.w,b.h);g.fillStyle=`rgba(16,38,59,${a})`;g.fillRect(b.x,b.y,b.w,b.h);g.restore();
+  const e=g.createLinearGradient(b.x,b.y,b.x+b.w*.5,b.y+b.h);e.addColorStop(0,'rgba(255,255,255,.7)');e.addColorStop(.5,'rgba(255,255,255,.14)');e.addColorStop(1,'rgba(255,255,255,.34)');g.strokeStyle=e;g.lineWidth=2.5;rr(b.x+1.25,b.y+1.25,b.w-2.5,b.h-2.5,b.r-1);g.stroke()}
 function phFit(ph,b,a){const iw=ph.cv.width,ih=ph.cv.height,cov=Math.max(b.w/iw,b.h/ih),min=Math.min(b.w/iw,b.h/ih)/cov,k=Math.min(5,Math.max(min,a.k)),dw=iw*cov*k,dh=ih*cov*k,
   lim=(x,w,d)=>d>=w?Math.min(0,Math.max(w-d,x)):Math.max(0,Math.min(w-d,x));return{k,min,dw,dh,x:lim(b.w/2-a.u*dw,b.w,dw),y:lim(b.h/2-a.v*dh,b.h,dh)}}
 function phAdj(ph,t,f){if(!ph.adj[f]){const b=phBox(t,f),dh=ph.cv.height*Math.max(b.w/ph.cv.width,b.h/ph.cv.height),y=(b.h-dh)*(t==='winner'?.3:.4);ph.adj[f]={k:1,u:.5,v:(b.h/2-y)/dh}}return ph.adj[f]}
@@ -631,19 +644,19 @@ async function drawPost(type,fmt,o={}){
   const T=(t,x,y,{z=32,w=400,col=SAND,al='right',dir='rtl',max=0,min=18}={})=>{t=String(t);g.direction=dir;g.textAlign=al;g.fillStyle=col;if(max){fit(t,max,z,min,w);if(g.measureText(t).width>max){let u=t;while(u.length>1&&g.measureText(u+'…').width>max)u=u.slice(0,-1);t=u+'…'}}else g.font=F(w,z);g.fillText(t,x,y);return g.measureText(t).width};
   const dot=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
   /* o.photo={cv,adj} · o.over: بس اللي فوق الصورة، والصورة تنرسم تحته وهي تتحرك بالإصبع */
-  const photo=(type==='winner'||type==='photo')&&o.photo,ph=story?1000:680;
-  g.fillStyle=INK;if(!photo||!o.over)g.fillRect(0,0,W,H);else if(type==='winner')g.fillRect(0,ph,W,H-ph);
+  const photo=(type==='winner'||type==='photo')&&o.photo,glass=photo&&type==='winner';
+  g.fillStyle=INK;if(!photo||!o.over)g.fillRect(0,0,W,H);
   if(photo&&!o.over)phPaint(g,photo,phBox(type,fmt),phAdj(photo,type,fmt));
+  if(glass&&!o.over)glPaint(g,fmt);
   if(photo&&type==='photo'){let gr=g.createLinearGradient(0,0,0,top+200);gr.addColorStop(0,'rgba(16,38,59,.8)');gr.addColorStop(1,'rgba(16,38,59,0)');g.fillStyle=gr;g.fillRect(0,0,W,top+200);
     gr=g.createLinearGradient(0,H*.5,0,H);gr.addColorStop(0,'rgba(16,38,59,0)');gr.addColorStop(.6,'rgba(16,38,59,.85)');gr.addColorStop(1,INK);g.fillStyle=gr;g.fillRect(0,H*.5,W,H*.5)}
-  if(photo&&type==='winner'){let gr=g.createLinearGradient(0,ph*.45,0,ph);gr.addColorStop(0,'rgba(16,38,59,0)');gr.addColorStop(1,INK);g.fillStyle=gr;g.fillRect(0,0,W,ph);
-    gr=g.createLinearGradient(0,0,0,260);gr.addColorStop(0,'rgba(16,38,59,.75)');gr.addColorStop(1,'rgba(16,38,59,0)');g.fillStyle=gr;g.fillRect(0,0,W,260)}
-  g.strokeStyle=sa(.09);g.lineWidth=3;rr(40,40,W-80,H-80,40);g.stroke();
+  if(glass){const gr=g.createLinearGradient(0,0,0,top+200);gr.addColorStop(0,'rgba(16,38,59,.8)');gr.addColorStop(.5,'rgba(16,38,59,.5)');gr.addColorStop(1,'rgba(16,38,59,0)');g.fillStyle=gr;g.fillRect(0,0,W,top+200)}
+  if(!glass){g.strokeStyle=sa(.09);g.lineWidth=3;rr(40,40,W-80,H-80,40);g.stroke()}
   // header: logo + name + tag
   {const y=top,m=54,mx=R-m;g.strokeStyle=SAND;g.lineWidth=5;rr(mx+2.5,y+2.5,m-5,m-5,12);g.stroke();g.fillStyle=SAND;g.fillRect(mx+m/2-2.5,y,5,m);
     dot(mx+m/2,y+m/2,15,INK);dot(mx+m/2,y+m/2,10,LIME);
-    const nw=T(I.name||'نقطة',mx-16,y+42,{z:42,w:700,max:CW*.55,min:28});if(I.tag)T(I.tag,X,y+38,{z:type==='card'&&story?32:24,col:sa(.6),al:'left',max:Math.max(80,CW-m-16-nw-30),min:16})}
-  if(I.handle)T(I.handle,X,bot,{z:type==='card'&&story?32:24,col:sa(.55),al:'left',dir:'ltr'});
+    const nw=T(I.name||'نقطة',mx-16,y+42,{z:42,w:700,max:CW*.55,min:28});if(glass){if(I.handle)T(I.handle,X,y+38,{z:28,col:sa(.9),al:'left',dir:'ltr',max:Math.max(80,CW-m-16-nw-30),min:16})}else if(I.tag)T(I.tag,X,y+38,{z:type==='card'&&story?32:24,col:sa(.6),al:'left',max:Math.max(80,CW-m-16-nw-30),min:16})}
+  if(I.handle&&!glass)T(I.handle,X,bot,{z:type==='card'&&story?32:24,col:sa(.55),al:'left',dir:'ltr'});
   const done=()=>o.over?c:new Promise(r0=>{const r=b=>{if(o.thumb)o.thumb(c);r0(b)};photo?c.toBlob(r,'image/jpeg',.92):/sched/.test(type)?c.toBlob(r,'image/jpeg',.95):c.toBlob(r,'image/png')});
   const kickAt=(t,y)=>T(t,R,y+32,{z:32,w:700,col:LIME,max:CW});
 
@@ -716,11 +729,16 @@ async function drawPost(type,fmt,o={}){
     if(n>0)reg();
   }else if(type==='winner'){
     const a=rankFor(s).arr.filter(x=>x.mp&&!x.out),w=a[0]||{pts:0,avg:0},wdate=fmtDate(sDay(s),{weekday:'long',day:'numeric',month:'long'});
-    kick(isT(s)?'بطل '+(s.name||'البطولة'):'بطل الجلسة · '+fmtDate(sDay(s),{day:'numeric',month:'long'}));
-    if(!photo)B.push([story?300:230,y=>{const r=story?140:105,cx=W/2,cy=y+r+10;dot(cx,cy,r+26,'rgba(205,235,75,.15)');dot(cx,cy,r,LIME);T('1',cx,cy+r*.36,{z:r*1.05,w:700,col:INK,al:'center'})}]);
+    const kt=isT(s)?'بطل '+(s.name||'البطولة'):'بطل الجلسة · '+fmtDate(sDay(s),{day:'numeric',month:'long'}),rest=[[2,a[1]],[3,a[2]]].filter(x=>x[1]).map(([k,v])=>[k,ename(s,v)]);
+    if(glass){const b=glBox(fmt),xr=b.x+b.w-52,w0=b.w-104,q=story?1.14:1,Y=v=>b.y+v*q+(rest.length?0:36);
+      T(kt,xr,Y(76),{z:Math.round(36*q),w:700,col:LIME,max:w0});T(a[0]?ename(s,a[0]):'—',xr,Y(212),{z:Math.round(124*q),w:700,max:w0,min:44});
+      T(`${valOf(s,w)} ${unitOf(s,w)} · ${wdate}`,xr,Y(302),{z:Math.round(36*q),max:w0});
+      if(rest.length){g.fillStyle=sa(.22);g.fillRect(b.x+52,Y(338),w0,2);const bw=(w0-24)/2;rest.forEach(([k,v],i)=>{const x=xr-i*(bw+24),cy=Y(392);dot(x-24,cy,24,SAND);T(String(k),x-24,cy+10,{z:28,w:700,col:INK,al:'center'});T(v,x-64,cy+12,{z:Math.round(34*q),w:700,max:bw-64,min:18})})}
+      return await done()}
+    kick(kt);
+    B.push([story?300:230,y=>{const r=story?140:105,cx=W/2,cy=y+r+10;dot(cx,cy,r+26,'rgba(205,235,75,.15)');dot(cx,cy,r,LIME);T('1',cx,cy+r*.36,{z:r*1.05,w:700,col:INK,al:'center'})}]);
     B.push([story?150:130,y=>T(a[0]?ename(s,a[0]):'—',R,y+(story?120:105),{z:story?120:104,w:700,max:CW,min:40})]);
     B.push([50,y=>T(`${valOf(s,w)} ${unitOf(s,w)} · ${wdate}`,R,y+40,{z:36,col:sa(.8),max:CW})]);
-    const rest=[[2,a[1]],[3,a[2]]].filter(x=>x[1]).map(([k,v])=>[k,ename(s,v)]);
     if(rest.length)B.push([110,y=>{const bw=rest.length>1?(CW-16)/2:CW;rest.forEach(([k,v],i)=>{const x=R-bw-i*(bw+16);g.fillStyle=sa(i?.07:.12);rr(x,y,bw,110,22);g.fill();
       dot(x+bw-58,y+55,30,SAND);T(String(k),x+bw-58,y+67,{z:34,w:700,col:INK,al:'center'});T(v,x+bw-104,y+68,{z:36,w:700,max:bw-140,min:18})})}]);
     B.push([44,y=>T('مبروك للبطل، وشكراً لكل اللاعبين',W/2,y+34,{z:30,col:sa(.65),al:'center'})]);
@@ -766,7 +784,6 @@ async function drawPost(type,fmt,o={}){
   }
   const y0=top+54,y1=bot-40,sum=B.reduce((a,b)=>a+b[0],0),gap=Math.max(16,Math.min(story?110:80,(y1-y0-sum)/(B.length+1)));
   let y=y0+Math.max(gap,(y1-y0-sum-gap*(B.length-1))/2);
-  if(photo&&type==='winner'){y=ph-(story?70:60);const g2=Math.max(16,Math.min(story?70:40,(y1-y-sum)/Math.max(1,B.length-1)));B.forEach(([h,d])=>{d(y);y+=h+g2});return await done()}
   B.forEach(([h,d])=>{d(y);y+=h+gap});
   return await done();
 }
@@ -845,7 +862,7 @@ function phStage(){const st=$('#ppst'),O=ppOv;if(!st||!O)return;let c=$('#ppcv')
   if(!c){st.innerHTML='<div class="phw noswipe"><canvas id="ppcv" role="img" aria-label="معاينة الصورة"></canvas><div class="phit"></div></div>';c=$('#ppcv')}
   const h=O.c.height*2/3;if(c.width!==720||c.height!==h){c.width=720;c.height=h}
   st.querySelector('.phit').style.height=phBox(O.t,O.f).h/O.c.height*100+'%';phLive()}
-let phRaf=0;function phLive(){if(phRaf)return;phRaf=requestAnimationFrame(()=>{phRaf=0;const c=$('#ppcv'),O=ppOv;if(!c||!O)return;const g=c.getContext('2d');g.setTransform(2/3,0,0,2/3,0,0);g.fillStyle='#10263B';g.fillRect(0,0,1080,O.c.height);phPaint(g,O.pic,phBox(O.t,O.f),phAdj(O.pic,O.t,O.f));g.drawImage(O.c,0,0)})}
+let phRaf=0;function phLive(){if(phRaf)return;phRaf=requestAnimationFrame(()=>{phRaf=0;const c=$('#ppcv'),O=ppOv;if(!c||!O)return;const g=c.getContext('2d');g.setTransform(2/3,0,0,2/3,0,0);g.fillStyle='#10263B';g.fillRect(0,0,1080,O.c.height);phPaint(g,O.pic,phBox(O.t,O.f),phAdj(O.pic,O.t,O.f));if(O.t==='winner')glPaint(g,O.f);g.drawImage(O.c,0,0)})}
 /* m0 → m1: نقطة الإصبع قبل وبعد، r: نسبة التكبير */
 function phMove(m0,m1,r){const O=ppOv;if(!O)return;const b=phBox(O.t,O.f),a=phAdj(O.pic,O.t,O.f),f=phFit(O.pic,b,a),k=Math.min(5,Math.max(f.min,f.k*r)),q=k/f.k,dw=f.dw*q,dh=f.dh*q;
   const n={k,u:(b.w/2-(m1.x-(m0.x-f.x)*q))/dw,v:(b.h/2-(m1.y-(m0.y-f.y)*q))/dh},e=phFit(O.pic,b,n);O.pic.adj[O.f]={k,u:(b.w/2-e.x)/dw,v:(b.h/2-e.y)/dh};phLive()}
@@ -942,7 +959,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.gsel){galOff.has(d.gsel)?galOff.delete(d.gsel):galOff.add(d.gsel);b.setAttribute('aria-pressed',!galOff.has(d.gsel));galBar();return}
   if(b.id==='galall'){const s=postTour(),all=galSel(s).length;galOff=new Set(all?galItems(s).map(x=>x.id):[]);document.querySelectorAll('[data-gsel]').forEach(z=>z.setAttribute('aria-pressed',!all));galBar();return}
   if(b.id==='galshare'){const s=postTour(),L=galSel(s).map(x=>galRdy(s,x));if(L.length&&L.every(Boolean))shareBlob(L.map(c=>c.blob),'nuqta.png');return}
-  if(d.phz){const O=ppOv;if(!O)return;const B=phBox(O.t,O.f),m={x:B.w/2,y:B.h/2},z=+d.phz;if(z)phMove(m,m,z>0?1.2:1/1.2);else{const a=phAdj(O.pic,O.t,O.f);if(a.k<.99){delete O.pic.adj[O.f]}else O.pic.adj[O.f]={k:0,u:.5,v:.5};phMove(m,m,1)}phDone();return}
+  if(d.phz){const O=ppOv;if(!O)return;const B=phBox(O.t,O.f),m={x:B.w/2,y:B.h/2},z=+d.phz;if(z)phMove(m,m,z>0?1.2:1/1.2);else{const a=phAdj(O.pic,O.t,O.f);if(a.k<.99){delete O.pic.adj[O.f]}else{const F=phFit(O.pic,B,{k:0,u:.5,v:.5}),top=O.t==='winner'?Math.max(0,(glBox(O.f).y-F.dh)/2):(B.h-F.dh)/2;O.pic.adj[O.f]={k:0,u:.5,v:(B.h/2-top)/F.dh}}phMove(m,m,1)}phDone();return}
   if(d.ppadd){ppAddSheet(d.ppadd);return}
   if(d.ppdel!=null){const P=PP||(PP=ppLoad()),k=ppAddK;if(P.cx&&P.cx[k])P.cx[k]=P.cx[k].filter(v=>v!==d.ppdel);ppSave();ppAddSheet(k);ppCtl();return}
   if(d.ppc){PP=PP||ppLoad();const k=d.ppc;PP[k]=k==='tdur'?+d.v:d.v;if(k==='tstart'||k==='tdur')PP.time=ppTime(PP.tstart||'6:00',+PP.tdur||90);if(k==='players'&&(parseInt(PP.left)||0)>+d.v)PP.left=d.v;ppSave();ppCtl();ppRedraw();return}
