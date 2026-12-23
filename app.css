@@ -356,3 +356,19 @@ html:not(.viewer) .tabs [data-t=me]{display:none!important}.tabs [data-t=me]{ord
 .insub button{flex:none;min-height:44px;padding:0 12px;border-radius:10px;font-weight:700;font-size:15px;color:var(--tint)}.insub .ok{background:var(--tint);color:var(--onT)}
 .indif{margin:10px 4px 0;font-size:14px;font-weight:700}
 .inother{display:block;width:calc(100% - 32px);min-height:44px;margin:8px 16px 0;border-radius:12px;font-size:15px;font-weight:700;color:var(--tint);background:color-mix(in srgb,var(--tint) 10%,transparent)}.inother[hidden]{display:none}
+/* تفاعل الأزرار: دوّار ثم صح، سبب الزر الرمادي، كود غلط، تم النسخ، ضغطة مطولة */
+.spn{width:18px;height:18px;margin-inline-end:9px;border-radius:50%;border:2.5px solid currentColor;border-inline-end-color:transparent;animation:spn .7s linear infinite}
+@keyframes spn{to{transform:rotate(360deg)}}
+.oki{width:21px;height:21px;margin-inline-end:6px;flex:none;vertical-align:-5px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:22;animation:oki .28s ease-out}
+@keyframes oki{from{stroke-dashoffset:22}to{stroke-dashoffset:0}}
+.btn.busy:disabled{opacity:1}
+.btn.okd:disabled{opacity:1;background:var(--inc);color:var(--panel)}
+#subok:disabled{opacity:1;background:var(--fill);color:var(--sub)}
+.codein{width:100%;font-size:28px;text-align:center;letter-spacing:6px}
+.codein.bad{box-shadow:0 0 0 2px var(--bad);color:var(--bad);animation:shk .38s ease-in-out}
+@keyframes shk{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.cerr{min-height:20px;margin:8px 0 0!important;text-align:center;font-size:15px;color:var(--bad)!important}
+.btn.cpd,.cpd .gr{color:var(--inc)}.btn.pri.cpd{background:var(--inc);color:var(--panel)}
+#cancel[data-hold]{position:relative;overflow:hidden;isolation:isolate;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#cancel[data-hold]::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--bad-soft);transform:scaleX(0);transform-origin:right;transition:transform .2s ease-out}
+#cancel.hold::before{transform:scaleX(1);background:color-mix(in srgb,var(--bad) 30%,transparent);transition:transform 1.2s linear}

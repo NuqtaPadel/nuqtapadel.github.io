@@ -111,7 +111,7 @@ async function saveSession(s){if(!s.gid)s.gid=gid;const i=allSessions.findIndex(
 async function delSession(id){allSessions=allSessions.filter(s=>s.id!==id);applyGroup();if(db)await db.doc('sessions/'+id).delete();else lsSave();render()}
 function note(t){const n=$('#note');n.textContent=t;n.hidden=!t}
 function toast(t,undo){if(window.UX){if(window.APPUX)APPUX.toasted(t,!!undo);if(undo)UX.undo(t,()=>{const b=document.createElement('button');b.id='undo';b.hidden=true;document.body.append(b);b.click();b.remove()});else UX.toast(t);return}const e=$('#toast');e.innerHTML=esc(t)+(undo?'<button id="undo">تراجع</button>':'');e.classList.toggle('act',!!undo);e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>{e.classList.remove('on','act');if(undo)undoSnap=null},undo?5000:1800)}
-function safeRender(){const a=document.activeElement;if(a&&a.tagName==='INPUT'&&$('main').contains(a)){pendingRender=true;return}render()}
+function safeRender(){if(HOLD){pendingRender=true;return}const a=document.activeElement;if(a&&a.tagName==='INPUT'&&$('main').contains(a)){pendingRender=true;return}render()}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pendingRender&&!(document.activeElement&&document.activeElement.tagName==='INPUT')){pendingRender=false;render()}},50));
 
 /* ---------- helpers ---------- */
@@ -380,7 +380,7 @@ function rPlay(){
   if(s.fmt==='mex'&&s.schedule.length<R)h+=`${nextL.length?'':'<div class="sh"><span>الجولات الجاية</span></div>'}<div class="grp"><div class="pend">${R-s.schedule.length} جولات باقية، كل جولة تتركب حسب الترتيب بعد ما تحفظ اللي قبلها.</div></div>`;
   h+=rows(doneL,'جولات انلعبت (اضغط للتعديل)');
   if(!GUEST){const w=T?'البطولة':'الجلسة',on=x=>x&&x.sid===s.id;h+=`<div class="sact"><div>${SYB()?`<button class="btn sec${on(SY)?' syon':''}" id="sybtn">${on(SY)?'مربوط':'ربط جوال'}</button><button class="btn sec${on(VW)?' syon':''}" id="vwbtn">رابط العرض</button>`:''}<button class="btn sec" id="smenu">خيارات</button></div>
-  <div><button class="btn dng" id="cancel">إلغاء ${w}</button><button class="btn ${dc>=R?'pri':'sec'}" id="finish">إنهاء ${w}</button></div></div>`}
+  <div><button class="btn dng" id="cancel"${T?` data-hold="إلغاء ${w}"`:''}>إلغاء ${w}</button><button class="btn ${dc>=R?'pri':'sec'}" id="finish">إنهاء ${w}</button></div></div>`}
   $('#v-play').innerHTML=h;tPaint();
 }
 
@@ -557,7 +557,7 @@ async function shareSheet(s){
 function shareText(s){const {arr,eq}=rankFor(s);
   if(isT(s)){const L=arr.filter(o=>o.mp),md=['🥇','🥈','🥉'];return `🏆 ${s.name||'بطولة'} · ${fmtDate(sDay(s))}\n${doneCount(s)} من ${total(s)} جولات · ${s.points} نقطة للمباراة\n\n`+L.map((o,i)=>`${md[i]||(i+1)+'.'} ${nm(s,o.id)} — ${o.out?'انسحب':evalue(s,o,eq)}${i<3&&s.prizes&&s.prizes[i]?' · '+s.prizes[i]:''}`).join('\n')+'\n\nشكراً للجميع 🎾'}
   return `بادل سوشل · ${fmtDate(sDay(s))}\n${doneCount(s)} من ${total(s)} جولات · ${fmtLabel(s)}\n\n`+arr.filter(o=>o.mp).map((o,i)=>`${i+1}. ${ename(s,o)} — ${evalue(s,o,eq)} (${o.w} فوز${o.d?'، '+o.d+' تعادل':''}، ${o.l} خسارة)`).join('\n')}
-async function copyText(s){const t=shareText(s);try{await navigator.clipboard.writeText(t);closeSheet();toast('تم النسخ، الصقه في القروب')}catch(e){openSheet(`<h4>انسخ النص</h4><p>اضغط مطولاً على النص ثم «نسخ».</p><textarea readonly>${esc(t)}</textarea>`);setTimeout(()=>{const a=$('#sheet textarea');a&&a.select()},300)}}
+async function copyText(s,b){const t=shareText(s);try{await navigator.clipboard.writeText(t);copied(b);setTimeout(()=>{if(b.isConnected&&$('#sheetbg').classList.contains('on'))closeSheet()},1100)}catch(e){openSheet(`<h4>انسخ النص</h4><p>اضغط مطولاً على النص ثم «نسخ».</p><textarea readonly>${esc(t)}</textarea>`);setTimeout(()=>{const a=$('#sheet textarea');a&&a.select()},300)}}
 
 /* ---------- organizer: posts & settings ---------- */
 const LPP='padel-posts';let ppT='announce',ppF='post',ppURL=null,ppBlob=null,ppTm=null,orgPage=null,ppSid=null,ppPid=null,ppMi=0;
@@ -916,14 +916,16 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(b.id==='systart'){syStart();return}
   if(b.id==='systop'){if(d.sure!=='1'){d.sure='1';b.textContent='متأكد؟ الجوال الثاني بيوقف';return}syStop();closeSheet();render();toast('وقف الربط');return}
   if(b.id==='sywa'){const t=`هلا، هذا رابط تسجيل النتايج من جوالك:\n${syLink('join')}\n(أو اكتب الكود ${SY.code} من الإعدادات ← الانضمام بكود)`;window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');return}
-  if(b.id==='sycopy'){copyAny(syLink(d.k),'تم نسخ الرابط');return}
+  if(b.id==='sycopy'){copyAny(syLink(d.k),'تم نسخ الرابط',b);return}
   if(b.id==='vwbtn'){vwSheet();return}
   if(b.id==='vwstart'){const s=active();if(!s)return;VW={code:String(Math.floor(1e5+Math.random()*9e5)),sid:s.id,cur:null,made:0};vwSave();vwNet.ok=null;vwSheet();await vwTick();if(VW&&VW.made)vwSheet();return}
-  if(b.id==='vwcopy'){copyAny(vwLink(VW.code),'تم نسخ الرابط');return}
+  if(b.id==='vwcopy'){copyAny(vwLink(VW.code),'تم نسخ الرابط',b);return}
   if(b.id==='vwshare'){const s=active(),t=`تابع ${s&&isT(s)?'البطولة':'اللعب'} مباشر: اختر اسمك ويطلع لك ملعبك ومبارياتك ومركزك 👇\n${vwLink(VW.code)}`;if(navigator.share){try{await navigator.share({text:t})}catch(e){}}else window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');return}
   if(b.id==='vwstop'){if(d.sure!=='1'){d.sure='1';b.textContent='متأكد؟ الرابط بيوقف يتحدث';return}VW=null;vwSave();closeSheet();toast('وقف رابط العرض');return}
-  if(b.id==='syview'){const t=`تابع الترتيب والجولة الجاية مباشرة:\n${syLink('w')}`;if(navigator.share){try{await navigator.share({text:t})}catch(e){}}else copyAny(t,'تم النسخ');return}
-  if(b.id==='syjoin'){const c=($('#sycode').value||'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g,'');if(c.length!==6){toast('الكود 6 أرقام');return}try{localStorage.setItem('padel-join',JSON.stringify({code:c,pend:{}}));localStorage.removeItem('padel-join-v1')}catch(e){}location.reload();return}
+  if(b.id==='syview'){const t=`تابع الترتيب والجولة الجاية مباشرة:\n${syLink('w')}`;if(navigator.share){try{await navigator.share({text:t})}catch(e){}}else copyAny(t,'تم النسخ',b);return}
+  if(b.id==='syjoin'){const c=($('#sycode').value||'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g,'');if(c.length!==6){codeBad($('#sycode'),'الكود 6 أرقام');return}
+    btnBusy(b,'يتأكد…');const has=await codeLive(c);if(!b.isConnected||!$('#sheetbg').classList.contains('on'))return;if(!has){btnIdle(b,'انضم');codeBad($('#sycode'),'الكود غلط، ما له بطولة شغّالة');return}
+    try{localStorage.setItem('padel-join',JSON.stringify({code:c,pend:{}}));localStorage.removeItem('padel-join-v1')}catch(e){}location.reload();return}
   if(b.id==='syexit'){if(d.sure!=='1'){d.sure='1';b.textContent='متأكد؟';return}syLeave();return}
   if(b.id==='demoexit'){setDemo(false);return}
   if(b.id==='demoreset'){if(d.sure!=='1'){d.sure='1';b.textContent='متأكد؟';return}try{localStorage.setItem('padel-demo-v3',JSON.stringify(demoData()))}catch(err){}location.reload();return}
@@ -1053,7 +1055,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     tab='play';orgPage=null;render();window.scrollTo(0,0);toast('المسجلين محددين، راجع وولّد');return}
   if(d.rgwa){waSheet(d.rgwa);return}
   if(d.pickc){try{const r=await navigator.contacts.select(['tel'],{multiple:false});const t=r&&r[0]&&r[0].tel&&r[0].tel[0];if(t){const p=roster.find(x=>x.id===d.pickc);p.phone=t.trim();await saveRoster();waSheet(p.id)}}catch(err){}return}
-  if(d.tcp){copyAny(fillTpl(tpls()[d.tcp],null),'انسخت '+TPLN[d.tcp]);return}
+  if(d.tcp){copyAny(fillTpl(tpls()[d.tcp],null),'انسخت '+TPLN[d.tcp],b);return}
   if(d.ted){tplSheet(d.ted);return}
   if(d.trs){const g=grp();if(g.tpl){delete g.tpl[d.trs]}await saveGroups();closeSheet();render();toast('رجع النص الأصلي');return}
   if(d.mny){const s=postTour();if(!s)return;const c=clone(s),M=moneyOf(s);c.money={paid:M.paid,fee:M.fee,courts:M.courts,prize:M.prize};c.money[d.mny]=Math.max(0,c.money[d.mny]+(+d.d));await saveSession(c);return}
@@ -1132,7 +1134,7 @@ function subSheet(){const s=active(),cur=Math.max(0,curRound(s));subSel=subSel||
   <p class="foot" style="text-align:center;margin-bottom:10px">${full?'البديل ياخذ مكانه من البداية باسمه، وتنحسب له النقاط ويدخل الترتيب.':subSel.w?'البديل يكمل مكانه كل الجولات الباقية، واللاعب ما ياخذ نقاط عنها وينزل آخر الترتيب.':`نتيجة البديل في هالجولة تنحسب لـ${esc(nm(s,id))}، ويرجع يلعب الجولة الجاية.`}</p>
   <div class="chips ngrid ptiles">${opts.map(x=>`<button class="chip" data-subn="${esc(x)}" aria-pressed="${subSel.name===x}">${esc(x)}</button>`).join('')}</div>
   <form class="attf" id="subf"><input id="subname" placeholder="اسم بديل ثاني" maxlength="30" enterkeyhint="done" aria-label="اسم البديل" value="${opts.includes(subSel.name)?'':esc(subSel.name)}"></form>
-  <div style="margin-top:12px"><button class="btn pri" id="subok" ${subSel.name?'':'disabled'}>ثبّت البديل</button>${sb?`<button class="btn dng" id="subrm">رجّع ${esc(nm(s,id))}${sb.w?' للبطولة':''}</button>`:''}<button class="btn sec" id="subback">رجوع</button></div>`)}
+  <div style="margin-top:12px"><button class="btn pri" id="subok" ${subSel.name?'':'disabled'}>${subSel.name?'ثبّت البديل':'اختر البديل أولاً'}</button>${sb?`<button class="btn dng" id="subrm">رجّع ${esc(nm(s,id))}${sb.w?' للبطولة':''}</button>`:''}<button class="btn sec" id="subback">رجوع</button></div>`)}
 function pmText(s,id){const L=[],cnt={},mates=new Set();
   s.schedule.forEach((r,ri)=>{const mi=r.m.findIndex(m=>m.some(t=>t.includes(id)));
     if(mi<0){L.push(`الجولة ${ri+1} · راحة`);return}
@@ -1145,7 +1147,7 @@ function msgSheet(){const s=active()||sessions.find(isT);if(!s)return;const ids=
   <div class="pchips">${ids.map(id=>`<button data-pm="${esc(id)}" aria-pressed="${pmSel===id}">${esc(nm(s,id))}</button>`).join('')}</div>
   <div class="pmtxt" id="pmtxt">${esc(pmText(s,pmSel))}</div>
   <div class="two pmact"><button class="btn pri" id="pmwa">إرسال بالواتساب</button><button class="btn sec" id="pmimg">صورة جدوله</button><button class="btn sec" id="pmcopy">نسخ الرسالة</button><button class="btn sec" id="pmall">نسخ رسائل الكل</button><button class="btn sec" id="pmfull">صورة للقروب</button><button class="btn sec" data-close="1">تم</button></div>`)}
-async function copyAny(t,ok){try{await navigator.clipboard.writeText(t);toast(ok||'تم النسخ')}catch(e){openSheet(`<h4>انسخ النص</h4><p>اضغط مطولاً على النص ثم «نسخ».</p><textarea readonly>${esc(t)}</textarea><div style="margin-top:10px"><button class="btn sec" data-close="1">تم</button></div>`);setTimeout(()=>{const a=$('#sheet textarea');a&&a.select()},300)}}
+async function copyAny(t,ok,b){try{await navigator.clipboard.writeText(t);if(b&&b.isConnected)copied(b);else toast(ok||'تم النسخ')}catch(e){openSheet(`<h4>انسخ النص</h4><p>اضغط مطولاً على النص ثم «نسخ».</p><textarea readonly>${esc(t)}</textarea><div style="margin-top:10px"><button class="btn sec" data-close="1">تم</button></div>`);setTimeout(()=>{const a=$('#sheet textarea');a&&a.select()},300)}}
 const parseNum=v=>{v=String(v||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,]/g,'.').trim();const n=parseFloat(v);return isFinite(n)&&n>0?n:0};
 
 function groupSheet(){
@@ -1232,6 +1234,32 @@ async function applySset(){const prev=active(),s=clone(prev),f=fmtOf(s);if(!sset
   s.total=N;if(s.focus!=null&&s.focus>=s.schedule.length)s.focus=null;
   sset=null;closeSheet();undoSnap=clone(prev);await saveSession(s);toast('انحفظت الإعدادات',true)}
 
+/* ---------- تفاعل الأزرار ---------- */
+const OKI='<svg class="oki" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.5L19 7.5"/></svg>';
+/* دوّار أثناء الإرسال، ثم صح أخضر */
+function btnBusy(b,t){b.disabled=true;b.classList.add('busy');b.innerHTML=`<i class="spn"></i>${esc(t)}`}
+function btnIdle(b,t){b.disabled=false;b.classList.remove('busy');b.textContent=t}
+function btnDone(b,t){b.classList.remove('busy');b.classList.add('okd');b.innerHTML=OKI+esc(t)}
+/* خانة الكود الغلط: تهتز وتحمر مع السبب، وترجع عادية أول ما يكتب */
+function codeBad(i,t){if(!i)return;i.classList.remove('bad');void i.offsetWidth;i.classList.add('bad');i.setAttribute('aria-invalid','true');const e=$('#cerr');if(e)e.textContent=t;i.focus();i.select()}
+document.addEventListener('input',e=>{const i=e.target;if(!i.classList.contains('bad'))return;i.classList.remove('bad');i.removeAttribute('aria-invalid');const x=$('#cerr');if(x)x.textContent=''});
+/* «تم النسخ» على الزر نفسه، ثم يرجع لشكله */
+function copied(b){const z=b.querySelector('.gr')||b;clearTimeout(b._ct);if(b._co==null)b._co=z.innerHTML;b.classList.add('cpd');z.innerHTML=OKI+'تم النسخ';
+  b._ct=setTimeout(()=>{z.innerHTML=b._co;b._co=null;b.classList.remove('cpd')},1500)}
+/* ضغطة مطولة لإلغاء البطولة: يمتلئ الزر، ورفع الإصبع قبل يكتمل يوقفها */
+const HOLD_MS=1200;let HOLD=null,holdEat=0;
+function holdEnd(done){const h=HOLD;if(!h)return;HOLD=null;clearTimeout(h.t);h.b.classList.remove('hold');h.b.textContent=h.o;
+  if(done){holdEat=Infinity;cancelSession()}else if(pendingRender){pendingRender=false;render()}}
+document.addEventListener('pointerdown',e=>{holdEat=0;const b=e.target.closest&&e.target.closest('#cancel[data-hold]');if(!b||HOLD||e.button||!e.isPrimary)return;
+  clearTimeout(b._ht);const o=b.dataset.hold;HOLD={b,o,x:e.clientX,y:e.clientY,t:setTimeout(()=>holdEnd(b.isConnected),HOLD_MS)};b.dataset.sure='';b.classList.add('hold');b.textContent=doneCount(active())?'بتنمسح النتايج…':'استمر…'});
+document.addEventListener('pointermove',e=>{if(!HOLD)return;const r=HOLD.b.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)holdEnd()});
+['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>{holdEnd();if(holdEat===Infinity)holdEat=Date.now()+400}));
+addEventListener('blur',()=>holdEnd());
+document.addEventListener('contextmenu',e=>{if(HOLD||e.target.closest&&e.target.closest('#cancel[data-hold]'))e.preventDefault()});
+/* رفع الإصبع بعد الإلغاء ما يضغط الزر اللي طلع مكانه */
+addEventListener('click',e=>{if(e.isTrusted&&Date.now()<holdEat){holdEat=0;e.preventDefault();e.stopImmediatePropagation()}},true);
+function holdHint(b){clearTimeout(b._ht);b.textContent='اضغط مطولاً للإلغاء';b._ht=setTimeout(()=>{if(b.isConnected&&!HOLD&&b.dataset.sure!=='1')b.textContent=b.dataset.hold},2500)}
+async function cancelSession(){const s=active();if(!s)return;const T=isT(s);closeSheet();present=new Set(s.players);tmr=null;tSave();if(SY&&SY.sid===s.id)syStop();if(VW&&VW.sid===s.id){VW.gid=s.gid||'g1';vwSave()}undoSnap=clone(s);const fr=isTourG(grp())&&lastFr();await delSession(s.id);if(fr)switchGroup(fr);toast(T?'انلغت البطولة':'انلغت الجلسة',true);setTimeout(vwTick,600)}
 /* تأكيد بضغطة ثانية، ويرجع الزر لحاله بعد 5 ثواني */
 function askSure(b,t){const o=b.textContent;b.dataset.sure='1';b.textContent=t;setTimeout(()=>{if(b.isConnected&&b.dataset.sure==='1'){b.dataset.sure='';b.textContent=o}},5000)}
 /* ---------- events ---------- */
@@ -1257,7 +1285,7 @@ document.addEventListener('click',async e=>{
   if(d.gonext!=null){closeSheet();const el=$('#r'+d.gonext);el&&el.scrollIntoView({behavior:'smooth',block:'start'});return}
   if(d.shf){shFmt=d.shf;shareSheet(shareSheet.s);return}
   if(b.id==='tcsv'){exportTours();return}
-  if(b.id==='tcopy'){const {L}=tourTable();copyAny(L.map(r=>r.join('\t')).join('\n'),'انسخ الجدول، الصقه في Excel');return}
+  if(b.id==='tcopy'){const {L}=tourTable();copyAny(L.map(r=>r.join('\t')).join('\n'),'انسخ الجدول، الصقه في Excel',b);return}
   if(d.subp){subSel.id=d.subp;const sb=subOf(active(),subSel.ri,d.subp);subSel.w=!!(sb&&sb.w);subSel.name=sb?sb.n:'';subSheet();return}
   if(d.subw!=null){subSel.w=d.subw==='1';subSheet();return}
   if(d.subn){subSel.name=d.subn;subSheet();return}
@@ -1271,8 +1299,8 @@ document.addEventListener('click',async e=>{
     const who=nm(s,id);subSel=null;closeSheet();undoSnap=clone(prev);await saveSession(s);toast(b.id==='subok'?`${nmv} بدل ${who}`:`رجع ${who}`,true);return}
   if(b.id==='pmsg'){pmSel=null;msgSheet();return}
   if(d.pm){pmSel=d.pm;msgSheet();return}
-  if(b.id==='pmcopy'){const s=active()||sessions.find(isT);copyAny(pmText(s,pmSel),'انسخت رسالة '+nm(s,pmSel));return}
-  if(b.id==='pmall'){const s=active()||sessions.find(isT);copyAny(s.players.map(id=>pmText(s,id)).join('\n\n———\n\n'),'انسخت رسائل الكل');return}
+  if(b.id==='pmcopy'){const s=active()||sessions.find(isT);copyAny(pmText(s,pmSel),'انسخت رسالة '+nm(s,pmSel),b);return}
+  if(b.id==='pmall'){const s=active()||sessions.find(isT);copyAny(s.players.map(id=>pmText(s,id)).join('\n\n———\n\n'),'انسخت رسائل الكل',b);return}
   if(d.rst){restSel.has(d.rst)?restSel.delete(d.rst):restSel.add(d.rst);attSheet();return}
   if(d.t){if(backTo&&d.t!=='org'&&(backTo.any||d.t==='play')){orgPage=null;switchGroup(backTo.id)}if(tab===d.t&&d.t==='hist')histOpen=null;if(tab===d.t&&d.t==='org')orgPage=null;tab=d.t;render();window.scrollTo(0,0);return}
   if(d.p){present.has(d.p)?present.delete(d.p):present.add(d.p);cfg.rounds=null;render();return}
@@ -1311,14 +1339,14 @@ document.addEventListener('click',async e=>{
   if(b.id==='share'){const s=active()||sessions[0];s&&shareSheet(s);return}
   if(d.sharei){const s=sessions.find(x=>x.id===d.sharei);s&&shareSheet(s);return}
   if(b.id==='shimg'){const f=shareSheet.file;try{await navigator.share({files:[f],title:'ترتيب بادل سوشل'})}catch(e){}return}
-  if(b.id==='shtxt'){copyText(shareSheet.s);return}
+  if(b.id==='shtxt'){copyText(shareSheet.s,b);return}
   if(d.prof){profile(d.prof);return}
   if(d.dec||d.undec){const s0=allSessions.find(x=>x.id===d.sid);if(!s0)return;const s=clone(s0),t=openTie(s);if(d.undec){if(s.decs)delete s.decs[d.undec];delete s.dec}else if(t&&tieLeft(t).includes(d.dec))decAdd(s,t,d.dec);else return;undoSnap=s0;await saveSession(s);if(d.dec)toast(`${nm(s,d.dec)} ${tiePl(t)}`,true);return}
   if(b.id==='finish'||b.id==='finish2'||b.id==='finish3'||d.decf){const last=b.id==='finish3'||d.decf;closeSheet();const s=active();if(!s)return;if(!last&&doneCount(s)<total(s)&&d.sure!=='1'){askSure(b,'باقي جولات، متأكد؟');return}
     let t=openTie(s);if(d.decf){if(!t||!tieLeft(t).includes(d.decf))return;const q=clone(s);decAdd(q,t,d.decf);t=openTie(q);if(t){await saveSession(q);tieSheet(q,t);return}s.decs=q.decs;delete s.dec}
     else if(t&&!last){tieSheet(s,t);return}
     const c=clone(s);c.done=true;c.finishedAt=Date.now();if(isT(c)&&grp().reg&&grp().reg.list.length){c.reg=grp().reg.list.map(x=>Object.assign({},x));grp().reg={list:[]};await saveGroups()}tmr=null;tSave();present=new Set();undoSnap=clone(s);const fr=isTourG(grp())&&lastFr();await saveSession(c);tab='board';render();if(fr){backTo={id:fr};setLG(fr)}window.scrollTo(0,0);toast(isT(c)?'انتهت البطولة':'انتهت الجلسة',true);return}
-  if(b.id==='cancel'){if(d.sure!=='1'){askSure(b,doneCount(active())?'بتنمسح النتايج، متأكد؟':'متأكد؟');return}const s=active();if(!s)return;const T=isT(s);closeSheet();present=new Set(s.players);tmr=null;tSave();if(SY&&SY.sid===s.id)syStop();if(VW&&VW.sid===s.id){VW.gid=s.gid||'g1';vwSave()}undoSnap=clone(s);const fr=isTourG(grp())&&lastFr();await delSession(s.id);if(fr)switchGroup(fr);toast(T?'انلغت البطولة':'انلغت الجلسة',true);return}
+  if(b.id==='cancel'){if(d.hold&&e.detail){holdHint(b);return}if(d.sure!=='1'){askSure(b,doneCount(active())?'بتنمسح النتايج، متأكد؟':'متأكد؟');return}cancelSession();return}
   if(d.del){if(d.sure!=='1'){d.sure='1';b.textContent='تأكيد الحذف';return}roster=roster.filter(p=>p.id!==d.del);present.delete(d.del);await saveRoster();return}
   if(d.ren){const p=roster.find(x=>x.id===d.ren),row=b.closest('[data-row]');row.innerHTML=`<form class="gr" data-renf="${esc(p.id)}" style="display:flex;gap:8px"><input value="${esc(p.name)}" maxlength="30" style="flex:1;border:0;background:var(--fill);border-radius:8px;padding:0 10px;font-size:17px;min-height:36px"><button class="lnk">حفظ</button></form>`;row.querySelector('input').focus();return}
   if(d.hopen){histOpen=d.hopen;render();window.scrollTo(0,0);return}
@@ -1340,7 +1368,7 @@ document.addEventListener('submit',async e=>{
   if(f.dataset.renf){const v=f.querySelector('input').value.trim(),p=roster.find(x=>x.id===f.dataset.renf);f.querySelector('input').blur();pendingRender=false;if(v&&p){p.name=v;await saveRoster()}else render()}
 });
 document.addEventListener('input',e=>{const t=e.target,id=t.id;if(id==='tname')cfg.tname=t.value;
-  else if(id==='subname'&&subSel){subSel.name=t.value.trim();const ok=$('#subok');if(ok)ok.disabled=!subSel.name;document.querySelectorAll('[data-subn]').forEach(x=>x.setAttribute('aria-pressed','false'))}});
+  else if(id==='subname'&&subSel){subSel.name=t.value.trim();const ok=$('#subok');if(ok){ok.disabled=!subSel.name;ok.textContent=subSel.name?'ثبّت البديل':'اختر البديل أولاً'}document.querySelectorAll('[data-subn]').forEach(x=>x.setAttribute('aria-pressed','false'))}});
 document.addEventListener('change',async e=>{if(e.target.id!=='restore')return;const f=e.target.files[0];if(!f)return;
   f.text().then(t=>{const d=JSON.parse(t);if(d.app!=='padel-social'||!(Array.isArray(d.roster)||Array.isArray(d.groups)))throw 0;const m=migrate(d);groups=m.groups;allSessions=m.sessions;gid=null;applyGroup();present=new Set();drafts={};lsSave();toast('تم استرجاع النسخة');render()}).catch(()=>toast('الملف مو نسخة احتياطية صحيحة'))});
 function backup(){const blob=new Blob([JSON.stringify({app:'padel-social',v:3,saved:Date.now(),groups,sessions:allSessions})],{type:'application/json'});
@@ -1525,9 +1553,9 @@ function msSheet(s,x,v){const us=x.mate.length?'أنت و'+esc(x.mate.join(' و'
 if(VIEWC)document.addEventListener('click',async e=>{const b=e.target.closest('[data-msopen],[data-msv],#mssend');if(!b)return;const s=active(),me=s&&meNow(s);if(!me)return;const d=b.dataset,x=meRound(s,+(d.msopen||d.r),me);
   if(x.k!=='play'||x.sc){closeSheet();toast('النتيجة مسجلة عند المنظّم');return}
   if(d.msopen!=null){msSheet(s,x);return}if(d.msv!=null){msSheet(s,x,+d.msv);return}
-  const u=+d.v,v=x.ti?[s.points-u,u]:[u,s.points-u],E={v,t:Date.now(),m:msig(s,x.ri+'_'+x.mi),s:s.id},f=msF(x);b.disabled=true;b.textContent='يرسل…';
-  try{await fsPatch(s._in,{g:{mapValue:{fields:{[f]:fsStr(JSON.stringify(E))}}}},['g.'+f]);MS[f]=E;try{localStorage.setItem(LMS,JSON.stringify(MS))}catch(_){}closeSheet();render();toast('وصلت للمنظّم')}
-  catch(_){b.disabled=false;b.textContent='أرسل';toast('ما انرسلت، تأكد من النت وجرّب مرة ثانية')}});
+  const u=+d.v,v=x.ti?[s.points-u,u]:[u,s.points-u],E={v,t:Date.now(),m:msig(s,x.ri+'_'+x.mi),s:s.id},f=msF(x);btnBusy(b,'يرسل…');
+  try{await fsPatch(s._in,{g:{mapValue:{fields:{[f]:fsStr(JSON.stringify(E))}}}},['g.'+f]);MS[f]=E;try{localStorage.setItem(LMS,JSON.stringify(MS))}catch(_){}render();const on=()=>b.isConnected&&$('#sheetbg').classList.contains('on');if(!on()){toast('وصلت للمنظّم');return}btnDone(b,'وصلت للمنظّم');setTimeout(()=>{if(on())closeSheet()},1000)}
+  catch(_){btnIdle(b,'أرسل');toast('ما انرسلت، تأكد من النت وجرّب مرة ثانية')}});
 function meHero(s,me,X,ord){const R=total(s),open=s.schedule.length<R,card=(k,b,foot,act)=>`<div class="mecd"><div class="mek">${k}</div>${b}${act||''}${foot?`<div class="mef">${foot}</div>`:''}</div>`,H=t=>`<div class="meh">${t}</div>`;
   if(!ord.length)return card(`خلصت الجولات`,H('ننتظر المنظّم ينهي '+meGame(s)),me.id?'بعدها تطلع بطاقتك هنا.':'');
   const x=X[ord[0]],nx=ord.slice(1).map(i=>X[i]).find(y=>y.k==='play');
@@ -1580,7 +1608,9 @@ if(VIEWC)document.addEventListener('click',e=>{const b=e.target.closest('button'
 function syStart(){const s=active();if(!s)return;const c=String(Math.floor(1e5+Math.random()*9e5));SY={code:c,sid:s.id,seen:{},adopted:{},ack:{}};sySave();syNet.ok=null;sySheet();render();syTick()}
 function syStop(){SY=null;sySave()}
 function syLeave(){try{localStorage.removeItem('padel-join');localStorage.removeItem('padel-join-v1')}catch(e){}location.href=location.pathname}
-function joinSheet(){openSheet(`<h4>الانضمام بكود</h4><p>اكتب الكود اللي يطلع عند المنظّم (6 أرقام).</p><input id="sycode" inputmode="numeric" maxlength="6" placeholder="000000" style="width:100%;font-size:28px;text-align:center;letter-spacing:6px"><div class="ract"><button class="btn pri" id="syjoin">انضم</button><button class="btn sec" data-close="1">إغلاق</button></div>`);setTimeout(()=>{const i=$('#sycode');i&&i.focus()},80)}
+/* الكود له بطولة؟ بدون نت أو نت ضعيف ما نحكم عليه، ويكمل الانضمام وينتظر النت مثل قبل */
+async function codeLive(c){const a=new AbortController(),t=setTimeout(()=>a.abort(),6000);try{const r=await fetch(SYB()+c,{cache:'no-store',signal:a.signal});if(r.status===404)return false;if(!r.ok)return true;const d=await r.json();return !!(d.fields&&d.fields.s)}catch(e){return true}finally{clearTimeout(t)}}
+function joinSheet(){openSheet(`<h4>الانضمام بكود</h4><p>اكتب الكود اللي يطلع عند المنظّم (6 أرقام).</p><input id="sycode" inputmode="numeric" maxlength="6" placeholder="000000" class="codein" aria-describedby="cerr"><p class="cerr" id="cerr" role="alert"></p><div class="ract"><button class="btn pri" id="syjoin">انضم</button><button class="btn sec" data-close="1">إغلاق</button></div>`);setTimeout(()=>{const i=$('#sycode');i&&i.focus()},80)}
 setInterval(syTick,VIEWC?8000:3000);if(!GUEST){setInterval(vwTick,4000);document.addEventListener('click',()=>setTimeout(vwTick,600))}document.addEventListener('click',()=>setTimeout(syTick,350));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syTick()});addEventListener('online',syTick);
 
@@ -1643,10 +1673,10 @@ function acSheet(){if(!SYB())return;
   <button class="rw orow" id="acnow"><span class="gr">زامن الحين</span><span class="chev">‹</span></button></div>
   <button class="btn dng" id="acoff" style="margin-top:14px">فك الربط عن هذا الجهاز</button><div style="margin-top:10px"><button class="btn sec" data-close="1">إغلاق</button></div>`)}
 async function acPair(){const c=String(Math.floor(1e5+Math.random()*9e5)),e=Date.now()+6e5;try{await acPatch('p/'+c,{k:fsStr(AC.k),e:fsStr(e)},['k','e']);AC.pair={c,e};acSave();acSheet()}catch(_){toast('ما فيه نت، جرّب بعدين')}}
-function acJoinSheet(){openSheet(`<h4>عندي كود ربط</h4><p>من الجهاز الأساسي: ⚙ ← ربط أجهزتي ← ربط جهاز ثاني، واكتب الكود هنا.</p><p class="sm mute">بيانات هذا الجهاز الحالية بتتبدل ببيانات الأساسي (وتنحفظ منها نسخة هنا احتياط).</p><input id="accode" inputmode="numeric" maxlength="6" placeholder="000000" style="width:100%;font-size:28px;text-align:center;letter-spacing:6px"><div class="ract"><button class="btn pri" id="acjoin">اربط</button><button class="btn sec" data-close="1">إغلاق</button></div>`);setTimeout(()=>{const i=$('#accode');i&&i.focus()},80)}
-async function acJoin(){const c=($('#accode').value||'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g,'');if(c.length!==6){toast('الكود 6 أرقام');return}
+function acJoinSheet(){openSheet(`<h4>عندي كود ربط</h4><p>من الجهاز الأساسي: ⚙ ← ربط أجهزتي ← ربط جهاز ثاني، واكتب الكود هنا.</p><p class="sm mute">بيانات هذا الجهاز الحالية بتتبدل ببيانات الأساسي (وتنحفظ منها نسخة هنا احتياط).</p><input id="accode" inputmode="numeric" maxlength="6" placeholder="000000" class="codein" aria-describedby="cerr"><p class="cerr" id="cerr" role="alert"></p><div class="ract"><button class="btn pri" id="acjoin">اربط</button><button class="btn sec" data-close="1">إغلاق</button></div>`);setTimeout(()=>{const i=$('#accode');i&&i.focus()},80)}
+async function acJoin(){const c=($('#accode').value||'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/\D/g,'');if(c.length!==6){codeBad($('#accode'),'الكود 6 أرقام');return}
   let d=null;try{d=await acGet('p/'+c)}catch(_){toast('ما فيه نت');return}const f=(d&&d.fields)||{},k=fv(f.k),e=+fv(f.e);
-  if(!k||e<Date.now()){toast('الكود غلط أو انتهى، اطلب كود جديد');return}
+  if(!k||e<Date.now()){codeBad($('#accode'),'الكود غلط أو انتهى، اطلب كود جديد');return}
   try{localStorage.setItem('padel-prelink',localStorage.getItem(LS)||'');localStorage.setItem('padel-prelink-pp',localStorage.getItem(LPP)||'');localStorage.removeItem(LPP)}catch(_){}
   acPatch('p/'+c,{},['k','e']).catch(()=>{});
   groups=[];allSessions=[];PP=null;AC={k,known:{},hash:{},dirty:{}};
