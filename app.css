@@ -374,3 +374,13 @@ body:not(.tabtop):has(#demoBtn.arm) .undo{top:calc(68px + env(safe-area-inset-to
 #cancel[data-hold]{position:relative;overflow:hidden;isolation:isolate;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #cancel[data-hold]::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--bad-soft);transform:scaleX(0);transform-origin:right;transition:transform .2s ease-out}
 #cancel.hold::before{transform:scaleX(1);background:color-mix(in srgb,var(--bad) 30%,transparent);transition:transform 1.2s linear}
+/* ===== الجوال: شريط الصفحات كبسولة زجاج عايمة (نفس مصاريف) ===== */
+@media (max-width:759px){
+  .tabs{left:12px;right:12px;bottom:max(10px,calc(env(safe-area-inset-bottom) - 12px));padding:4px 8px;border:0;border-radius:30px;background:color-mix(in srgb,var(--panel) 85%,transparent);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 0 0 .5px var(--sep),0 8px 28px rgba(0,0,0,.16)}
+  html.dark .tabs{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 .5px rgba(255,255,255,.12),0 8px 28px rgba(0,0,0,.5)}
+}
+@media (max-width:759px) and (prefers-reduced-transparency:reduce){.tabs{background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* أيقونة الصفحة المختارة: نبضة خفيفة وقت الاختيار (الجوال) */
+@keyframes tabpop{45%{transform:scale(1.16)}}
+@media (max-width:759px) and (prefers-reduced-motion:no-preference){.tabs button.on svg{animation:tabpop .22s ease-out}}
