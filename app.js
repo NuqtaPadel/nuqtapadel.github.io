@@ -519,7 +519,7 @@ const PP_START=['4:00','5:00','6:00','7:00','8:00','9:00'],PP_DUR=[[90,'ساعة
 function ppTime(st,dur){const [h,m]=st.split(':').map(Number),e=h*60+m+dur,eh=Math.floor(e/60),em=e%60;return `${h}:${String(m).padStart(2,'0')} – ${eh>12?eh-12:eh}:${String(em).padStart(2,'0')} مساءً`}
 function ppLoad(){let p={};try{p=JSON.parse(localStorage.getItem(LPP)||'{}')}catch(e){}
   const P=Object.assign({title:'بطولة نقطة',date:ppNextSat(),tstart:'6:00',tdur:90,time:'6:00 – 7:30 مساءً',venue:'رك بادل، الملاعب الخارجية',level:'C',fee:'50 ريال',prize:'100 ريال',prize2:'مشاركة مجانية في بطولة جاية',players:'8',fmt:'أمريكانو',left:'3',
-    brand:'نقطة',tag:'سوشل بادل',handle:'@NuqtaPadel',wa:'0543670178',pay:'0563452742'},p);
+    brand:'نقطة',tag:'سوشل بادل',handle:'@NuqtaPadel',wa:'',pay:''},p);
   if(!P.date||P.date<ymdOf(new Date()))P.date=ppNextSat();return P}
 let PP=null;const ppSave=()=>{try{localStorage.setItem(LPP,JSON.stringify(PP))}catch(e){}if(typeof acSoon==='function')acSoon()};
 /* one identity for every image: stored on the group (synced), falls back to the old posts settings */
@@ -955,7 +955,7 @@ const TPLN={invite:'الدعوة',pay:'طلب الدفع',rules:'القواني�
 const tpls=()=>Object.assign({},TPL0,grp().tpl||{});
 function fillTpl(t,id){const P=PP||(PP=ppLoad()),I=ident(),d=ppDate(P.date);let dl='';
   if(P.date){const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(P.date);if(m){const x=new Date(+m[1],m[2]-1,+m[3]-3);dl=x.toLocaleDateString('ar-SA-u-nu-latn-ca-gregory',{weekday:'long'})+' 4 العصر'}}
-  const v={'الاسم':id?(roster.find(p=>p.id===id)||{}).name||'':'','العنوان':P.title||'البطولة','اليوم':d?`${d.wd} ${d.day} ${d.month}`:'','الوقت':P.time||'','المكان':P.venue||'','الرسوم':P.fee||'','الجائزة':P.prize||'','المستوى':P.level||'','العدد':P.players||'','النظام':P.fmt||'أمريكانو','رقم_الدفع':I.pay||'','رقم_التسجيل':I.wa||'','آخر_موعد':dl||'قبل البطولة بثلاث أيام'};
+  const v={'الاسم':id?(roster.find(p=>p.id===id)||{}).name||'':'','العنوان':P.title||'البطولة','اليوم':d?`${d.wd} ${d.day} ${d.month}`:'','الوقت':P.time||'','المكان':P.venue||'','الرسوم':P.fee||'','الجائزة':P.prize||'','المستوى':P.level||'','العدد':P.players||'','النظام':P.fmt||'أمريكانو','رقم_الدفع':I.pay||'[رقم الدفع]','رقم_التسجيل':I.wa||'[رقم الواتساب]','آخر_موعد':dl||'قبل البطولة بثلاث أيام'};
   return t.replace(/\{([^}]+)\}/g,(m,k)=>v[k]!=null?v[k]:m).replace(/هلا  /g,'هلا ').replace(/ +\n/g,'\n')}
 /* court prices per court by booking minutes */
 function courtPrice(venue,mins){const v=venue||'',t=/داخ/.test(v)&&/رك/.test(v)?[170,220,280]:/رك/.test(v)?[70,100,120]:/ألترا|الترا/.test(v)?[125,150,200]:/G|جي/.test(v)?[60,90,120]:[70,100,120];return mins<=60?t[0]:mins<=90?t[1]:t[2]}
