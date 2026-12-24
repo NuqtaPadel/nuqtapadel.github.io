@@ -128,6 +128,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--tint);outline-o
 .seg.wide{width:100%;margin-bottom:4px}
 .cost{width:110px;height:36px;border-radius:9px;border:0;background:var(--fill);text-align:center;font-size:17px;font-weight:700}
 .nmb{font:inherit;font-weight:700;color:inherit;text-align:start;min-height:0;padding:0}
+.nmb{position:relative}.nmb::after{content:'';position:absolute;inset:-11px -8px} /* مساحة ضغط أكبر بدون ما يتغير الشكل */
 .bars{display:flex;align-items:flex-end;gap:6px;height:90px;padding:10px 16px}
 .bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--sub)}
 .bars i{display:block;width:60%;max-width:34px;border-radius:5px 5px 0 0;background:var(--acc);margin-bottom:4px}
