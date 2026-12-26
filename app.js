@@ -566,9 +566,12 @@ const fsH=r=>50+r.m.length*58+(r.rest.length?46:0)+28;
 function fsPages(s){const n=s.schedule.length,room=1620-96-104-170-84-40,mx=Math.max(...s.schedule.map(fsH)),per0=Math.max(1,Math.floor(room/mx)),pages=Math.ceil(n/per0),out=[];
   for(let p=0,i=0;p<pages;p++){const k=Math.floor(n/pages)+(p<n%pages?1:0);out.push(Array.from({length:k},(_,j)=>i+j));i+=k}return out}
 async function fsBlobs(s){const pg=fsPages(s),out=[];for(let i=0;i<pg.length;i++)out.push(await drawPost('fsched','post',{s,rounds:pg[i],page:i+1,pages:pg.length}));return out}
-/* صورة لكل صفحة (الفائز لحاله والجماعية لحالها)، ومكانها وتكبيرها لحال في البوست والستوري.
+/* صورة لكل صفحة (الفائز لحاله والجماعية لحالها ولكل لاعب صورته)، ومكانها وتكبيرها لحال في البوست والستوري.
    adj={k,u,v}: k=1 تعبّي الإطار، وأقل منها تطلع الصورة كاملة. u,v = نقطة الصورة اللي في نص الإطار */
-const PH={},phKey=(t,s)=>t+'|'+(s?s.id:''),phOf=(t,s)=>PH[phKey(t,s)]||null;
+const PH={},phKey=(t,s,pid)=>(t==='card'?t+':'+pid:t)+'|'+(s?s.id:''),phOf=(t,s,pid)=>PH[phKey(t,s,pid)]||null,glassT=t=>t==='winner'||t==='card';
+/* صورة لكل لاعب تملى ذاكرة الآيفون لو بقت كلها مفتوحة: نحفظها JPEG، ونفتح اللي تنرسم بس */
+async function phUse(ph){if(!ph.cv){ph.ld=ph.ld||new Promise((ok,no)=>{const u=URL.createObjectURL(ph.blob),im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=ph.w;c.height=ph.h;c.getContext('2d').drawImage(im,0,0,ph.w,ph.h);URL.revokeObjectURL(u);ph.cv=c;ok()};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('photo'))};im.src=u}).finally(()=>{ph.ld=null});await ph.ld}
+  Object.values(PH).forEach(x=>{if(x!==ph&&x.cv&&x.blob&&!(ppOv&&ppOv.pic===x&&orgPage===ppOv.t)){x.cv.width=x.cv.height=0;x.cv=null}})}
 const phBox=(t,f)=>({w:1080,h:f==='story'?1920:1350});
 /* لوح الزجاج في صورة الفائز: يغبّش اللي وراه، ويغمق لحاله إذا الصورة فاتحة عشان الاسم ينقرأ دايماً.
    التغبيش بالحساب على نسخة صغيرة (Safari ما يدعم filter في الكانفس)، ونفسه في المعاينة والصورة النهائية */
@@ -583,9 +586,9 @@ function glPaint(g,f){const b=glBox(f),q=g.canvas.width/1080,w=121,h=Math.round(
   g.save();rr(b.x,b.y,b.w,b.h,b.r);g.clip();g.imageSmoothingQuality='high';g.drawImage(c,b.x,b.y,b.w,b.h);
   g.fillStyle=`rgba(255,255,255,${.09*(1-L/255)})`;g.fillRect(b.x,b.y,b.w,b.h);g.fillStyle=`rgba(16,38,59,${a})`;g.fillRect(b.x,b.y,b.w,b.h);g.restore();
   const e=g.createLinearGradient(b.x,b.y,b.x+b.w*.5,b.y+b.h);e.addColorStop(0,'rgba(255,255,255,.7)');e.addColorStop(.5,'rgba(255,255,255,.14)');e.addColorStop(1,'rgba(255,255,255,.34)');g.strokeStyle=e;g.lineWidth=2.5;rr(b.x+1.25,b.y+1.25,b.w-2.5,b.h-2.5,b.r-1);g.stroke()}
-function phFit(ph,b,a){const iw=ph.cv.width,ih=ph.cv.height,cov=Math.max(b.w/iw,b.h/ih),min=Math.min(b.w/iw,b.h/ih)/cov,k=Math.min(5,Math.max(min,a.k)),dw=iw*cov*k,dh=ih*cov*k,
+function phFit(ph,b,a){const iw=ph.w,ih=ph.h,cov=Math.max(b.w/iw,b.h/ih),min=Math.min(b.w/iw,b.h/ih)/cov,k=Math.min(5,Math.max(min,a.k)),dw=iw*cov*k,dh=ih*cov*k,
   lim=(x,w,d)=>d>=w?Math.min(0,Math.max(w-d,x)):Math.max(0,Math.min(w-d,x));return{k,min,dw,dh,x:lim(b.w/2-a.u*dw,b.w,dw),y:lim(b.h/2-a.v*dh,b.h,dh)}}
-function phAdj(ph,t,f){if(!ph.adj[f]){const b=phBox(t,f),dh=ph.cv.height*Math.max(b.w/ph.cv.width,b.h/ph.cv.height),y=(b.h-dh)*(t==='winner'?.3:.4);ph.adj[f]={k:1,u:.5,v:(b.h/2-y)/dh}}return ph.adj[f]}
+function phAdj(ph,t,f){if(!ph.adj[f]){const b=phBox(t,f),dh=ph.h*Math.max(b.w/ph.w,b.h/ph.h),y=(b.h-dh)*(glassT(t)?.3:.4);ph.adj[f]={k:1,u:.5,v:(b.h/2-y)/dh}}return ph.adj[f]}
 function phPaint(g,ph,b,a){const f=phFit(ph,b,a);g.save();g.beginPath();g.rect(0,0,b.w,b.h);g.clip();g.imageSmoothingQuality='high';
   if(f.dw<b.w-1||f.dh<b.h-1){const c=ph.bg,k=Math.max(b.w/c.width,b.h/c.height)*1.1;g.drawImage(c,(b.w-c.width*k)/2,(b.h-c.height*k)/2,c.width*k,c.height*k);g.fillStyle='rgba(16,38,59,.45)';g.fillRect(0,0,b.w,b.h)}
   g.drawImage(ph.cv,f.x,f.y,f.dw,f.dh);g.restore()}
@@ -593,7 +596,7 @@ function phMake(im){const cp=(src,sw,sh,m)=>{const k=Math.min(1,m/Math.max(sw,sh
   const cv=cp(im,im.naturalWidth,im.naturalHeight,2400);let b=cv;[600,150,40,14].forEach(m=>b=cp(b,b.width,b.height,m));
   /* خلفية مغبّشة: نصغّرها مرة، ثم نكبّرها على درجات (Safari ما يدعم filter في الكانفس) */
   [60,240].forEach(m=>{const k=m/Math.max(b.width,b.height),c=document.createElement('canvas');c.width=Math.round(b.width*k)||1;c.height=Math.round(b.height*k)||1;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(b,0,0,c.width,c.height);b=c});
-  return{cv,bg:b,adj:{},n:++phN}}
+  const ph={cv,w:cv.width,h:cv.height,bg:b,blob:null,adj:{},n:++phN};cv.toBlob(x=>{ph.blob=x},'image/jpeg',.92);return ph}
 let phN=0;
 async function drawPost(type,fmt,o={}){
   try{await Promise.all([document.fonts.load('700 40px "Thmanyah Sans"'),document.fonts.load('400 30px "Thmanyah Sans"')])}catch(e){}
@@ -613,7 +616,8 @@ async function drawPost(type,fmt,o={}){
   const T=(t,x,y,{z=32,w=400,col=SAND,al='right',dir='rtl',max=0,min=18}={})=>{t=String(t);g.direction=dir;g.textAlign=al;g.fillStyle=col;if(max){fit(t,max,z,min,w);if(g.measureText(t).width>max){let u=t;while(u.length>1&&g.measureText(u+'…').width>max)u=u.slice(0,-1);t=u+'…'}}else g.font=F(w,z);g.fillText(t,x,y);return g.measureText(t).width};
   const dot=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
   /* o.photo={cv,adj} · o.over: بس اللي فوق الصورة، والصورة تنرسم تحته وهي تتحرك بالإصبع */
-  const photo=(type==='winner'||type==='photo')&&o.photo,glass=photo&&type==='winner';
+  const photo=(glassT(type)||type==='photo')&&o.photo,glass=photo&&glassT(type);
+  if(photo&&!o.over)await phUse(photo);
   g.fillStyle=INK;if(!photo||!o.over)g.fillRect(0,0,W,H);
   if(photo&&!o.over)phPaint(g,photo,phBox(type,fmt),phAdj(photo,type,fmt));
   if(glass&&!o.over)glPaint(g,fmt);
@@ -713,6 +717,13 @@ async function drawPost(type,fmt,o={}){
     B.push([44,y=>T('مبروك للبطل، وشكراً لكل اللاعبين',W/2,y+34,{z:30,col:sa(.65),al:'center'})]);
   }else if(type==='card'){
     const {arr}=rankFor(s),L=arr.filter(x=>x.mp),i=L.findIndex(x=>x.team?x.team.includes(o.pid):x.id===o.pid),ob=L[i]||{pts:0,avg:0,w:0,mp:0},rk=i+1;
+    if(glass){const b=glBox(fmt),xr=b.x+b.w-52,w0=b.w-104,q=story?1.14:1,tc=s.done&&isT(s)?tourCount(s,o.pid):0,bn=I.name||'نقطة',ft=tc>1?`البطولة ${tc} مع ${bn}`:tc===1?`أول بطولة مع ${bn}`:'',Y=v=>b.y+v*q+(ft?0:22);
+      T(sName(s),xr,Y(68),{z:Math.round(34*q),w:700,col:LIME,max:w0});T(nm(s,o.pid),xr,Y(184),{z:Math.round(112*q),w:700,max:w0,min:40});
+      g.fillStyle=sa(.22);g.fillRect(b.x+52,Y(222),w0,2);const cw=(w0-48)/3;
+      [['المركز',ob.out?'انسحب':String(rk),ob.out?'':'من '+L.length,rk<=3&&!ob.out],['النقاط',valOf(s,ob),eqOf(s)?'':'معدل'],['الفوز',String(ob.w),'من '+ob.mp]].forEach(([k,v,u,hl],i)=>{const x=xr-i*(cw+24);
+        T(k,x,Y(272),{z:Math.round(28*q),col:sa(.85)});const vw=T(v,x,Y(354),{z:Math.round(80*q),w:700,col:hl?LIME:SAND,max:cw-(u?84*q:0),min:36});if(u)T(u,x-vw-14,Y(354),{z:Math.round(28*q),col:sa(.85),max:cw-vw-14})});
+      if(ft)T(ft,xr,Y(412),{z:Math.round(28*q),w:700,col:sa(.9),max:w0});
+      return await done()}
     if(story)B.push([50,y=>T(sName(s),R,y+40,{z:42,w:700,col:LIME,max:CW,min:28})]);else kick(sName(s));
     if(story){/* الاسم كبير وكامل دايماً: سطر، وإذا طويل سطرين */
       const full=nm(s,o.pid),ws=full.split(' ');let ls=[full],z=fit(full,CW,190,40);
@@ -809,7 +820,8 @@ function ppCtl(){const el=$('#ppctl');if(!el)return;const t=orgPage,P=PP||(PP=pp
   const when=`<div class="ppg"><div class="ppl">اليوم</div><label class="ppdate"><input type="date" data-ppk="date" min="${ymdOf(new Date())}" value="${esc(P.date||'')}"><span>${(d=>d?esc(d.wd+' '+d.day+' '+d.month):'اختر اليوم')(ppDate(P.date))}</span></label></div>`+chips('البداية','tstart',PP_START.map(x=>[x,x]))+chips('المدة','tdur',PP_DUR)+chips('المكان','venue',[['رك بادل، الملاعب الخارجية','رك خارجي'],['رك بادل، الملاعب الداخلية','رك داخلي'],['ألترا بادل','ألترا'],['G بادل','G']]);
   const fl=(k,l)=>`<label class="rw" style="flex-wrap:wrap"><span class="gr">${l}</span><input class="tin" data-ppk="${k}" style="width:62%" value="${esc(P[k]||'')}" enterkeyhint="done"></label>`;
   const fmtSeg=`<div class="seg two wide" style="margin:14px 0 4px">${[['post','بوست'],['story','ستوري']].map(([k,l])=>`<button data-ppf="${k}" aria-pressed="${ppF===k}">${l}</button>`).join('')}</div>`;
-  const pic=phOf(t,s),photoBtns=()=>`<div class="two" style="margin-top:12px"><label class="btn sec" style="cursor:pointer;margin:0">${pic?'تغيير الصورة':'اختر صورة'}<input type="file" id="ppphoto" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px"></label>${pic?'<button class="btn sec" id="ppnophoto">بدون صورة</button>':''}</div>`;
+  if(t==='card'){const L=cardIds(s);if(!L.includes(ppPid))ppPid=L[0]}
+  const pic=phOf(t,s,ppPid),photoBtns=()=>`<div class="two" style="margin-top:12px"><label class="btn sec" style="cursor:pointer;margin:0">${pic?'تغيير الصورة':'اختر صورة'}<input type="file" id="ppphoto" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px"></label>${pic?'<button class="btn sec" id="ppnophoto">بدون صورة</button>':''}</div>`;
   let h=fmtSeg;
   if(t==='announce')h+=`<div class="grp ppbox">${when}${chips('عدد اللاعبين','players',pl)}${chips('المستوى','level',[['C','C'],['C+','C+'],['B','B'],['مفتوح','مفتوح']])}${chips('الرسوم','fee',[['50 ريال','50'],['75 ريال','75'],['100 ريال','100']])}${chips('جائزة الأول','prize',[['100 ريال','100'],['150 ريال','150'],['200 ريال','200'],['300 ريال','300']])}${chips('الثاني','prize2',[['مشاركة مجانية في بطولة جاية','مشاركة مجانية'],['','بدون']])}${chips('النظام','fmt',[['أمريكانو','أمريكانو'],['مكسيكانو','مكسيكانو']])}</div>
     <details class="ppmore"><summary>تعديل النصوص (اختياري)</summary><div class="grp">${fl('title','العنوان')}${fl('venue','المكان')}${fl('time','الوقت')}${fl('prize','جائزة الأول')}</div></details>`;
@@ -817,13 +829,13 @@ function ppCtl(){const el=$('#ppctl');if(!el)return;const t=orgPage,P=PP||(PP=pp
     <details class="ppmore"><summary>تعديل النصوص (اختياري)</summary><div class="grp">${fl('title','العنوان')}${fl('venue','المكان')}${fl('time','الوقت')}</div></details>`}
   else if(t==='winner')h+=photoBtns()+`<p class="foot">الاسم والنقاط والمراكز من نتايج ${isT(s)?'البطولة':'الجلسة'}. الصورة اختيارية.</p>`;
   else if(t==='photo')h+=photoBtns()+`<p class="foot">${isT(s)?'اسم البطولة':'نوع الجلسة'} والتاريخ وعدد اللاعبين يتحطون تلقائياً.</p>`;
-  else if(t==='card'){const L=cardIds(s);if(!L.includes(ppPid))ppPid=L[0];
-    h+=`<div class="ppl" style="margin:14px 4px 8px">اختر اللاعب</div><div class="pchips">${L.map(id=>`<button data-ppp="${esc(id)}" aria-pressed="${ppPid===id}">${esc(nm(s,id))}</button>`).join('')}</div><p class="foot">أرسل لكل لاعب بطاقته، وخله ينشرها في ستوريه.</p>`}
+  else if(t==='card'){const L=cardIds(s);
+    h+=`<div class="ppl" style="margin:14px 4px 8px">اختر اللاعب</div><div class="pchips">${L.map(id=>`<button data-ppp="${esc(id)}" aria-pressed="${ppPid===id}">${esc(nm(s,id))}</button>`).join('')}</div>`+photoBtns()+`<p class="foot">الصورة اختيارية، ولكل لاعب صورته. أرسل لكل لاعب بطاقته، وخله ينشرها في ستوريه.</p>`}
   el.innerHTML=h;const pc=$('#phct');if(pc)pc.innerHTML=(pic?`<div class="phz"><button data-phz="-1" aria-label="تصغير الصورة">−</button><button data-phz="1" aria-label="تكبير الصورة">+</button><button data-phz="0">${phAdj(pic,t,ppF).k<.99?'عبّي الإطار':'الصورة كاملة'}</button></div><p class="foot" style="text-align:center">حرّك الصورة بإصبعك، وكبّرها بإصبعين.</p>`:'')}
 let ppSeq=0,ppReady=null,ppOv=null,phTm=null;
 const ppDraw=()=>{clearTimeout(phTm);phTm=null;return ppReady=ppDraw0()};
-async function ppDraw0(){const t=orgPage;if(!t||t==='all')return;const s=postTour(),q=++ppSeq,f=ppF,pic=phOf(t,s),old=()=>orgPage!==t||q!==ppSeq;let b=null;
-  try{if(pic){const ov=await drawPost(t,f,{s,photo:pic,over:1});if(old())return;ppOv={c:ov,t,f,pic};phStage()}
+async function ppDraw0(){const t=orgPage;if(!t||t==='all')return;const s=postTour(),q=++ppSeq,f=ppF,pic=phOf(t,s,ppPid),old=()=>orgPage!==t||q!==ppSeq;let b=null;
+  try{if(pic){const ov=await drawPost(t,f,{s,pid:ppPid,photo:pic,over:1});if(old())return;ppOv={c:ov,t,f,pic};phStage()}
     b=await drawPost(t,f,{s,pid:ppPid,mi:ppMi,photo:pic})}catch(e){console.error(e)}
   if(old())return;ppBlob=b;if(ppURL)URL.revokeObjectURL(ppURL);ppURL=b?URL.createObjectURL(b):null;
   if(!pic){const st=$('#ppst');if(!st)return;let im=$('#ppimg');if(!im){st.innerHTML=`<img class="shimg" id="ppimg" alt="${PPN[t]}">`;im=$('#ppimg')}if(ppURL)im.src=ppURL}}
@@ -832,7 +844,7 @@ function phStage(){const st=$('#ppst'),O=ppOv;if(!st||!O)return;let c=$('#ppcv')
   if(!c){st.innerHTML='<div class="phw noswipe"><canvas id="ppcv" role="img" aria-label="معاينة الصورة"></canvas><div class="phit"></div></div>';c=$('#ppcv')}
   const h=O.c.height*2/3;if(c.width!==720||c.height!==h){c.width=720;c.height=h}
   st.querySelector('.phit').style.height=phBox(O.t,O.f).h/O.c.height*100+'%';phLive()}
-let phRaf=0;function phLive(){if(phRaf)return;phRaf=requestAnimationFrame(()=>{phRaf=0;const c=$('#ppcv'),O=ppOv;if(!c||!O)return;const g=c.getContext('2d');g.setTransform(2/3,0,0,2/3,0,0);g.fillStyle='#10263B';g.fillRect(0,0,1080,O.c.height);phPaint(g,O.pic,phBox(O.t,O.f),phAdj(O.pic,O.t,O.f));if(O.t==='winner')glPaint(g,O.f);g.drawImage(O.c,0,0)})}
+let phRaf=0;function phLive(){if(phRaf)return;phRaf=requestAnimationFrame(()=>{phRaf=0;const c=$('#ppcv'),O=ppOv;if(!c||!O)return;if(!O.pic.cv){phUse(O.pic).then(phLive,()=>{});return}const g=c.getContext('2d');g.setTransform(2/3,0,0,2/3,0,0);g.fillStyle='#10263B';g.fillRect(0,0,1080,O.c.height);phPaint(g,O.pic,phBox(O.t,O.f),phAdj(O.pic,O.t,O.f));if(glassT(O.t))glPaint(g,O.f);g.drawImage(O.c,0,0)})}
 /* m0 → m1: نقطة الإصبع قبل وبعد، r: نسبة التكبير */
 function phMove(m0,m1,r){const O=ppOv;if(!O)return;const b=phBox(O.t,O.f),a=phAdj(O.pic,O.t,O.f),f=phFit(O.pic,b,a),k=Math.min(5,Math.max(f.min,f.k*r)),q=k/f.k,dw=f.dw*q,dh=f.dh*q;
   const n={k,u:(b.w/2-(m1.x-(m0.x-f.x)*q))/dw,v:(b.h/2-(m1.y-(m0.y-f.y)*q))/dh},e=phFit(O.pic,b,n);O.pic.adj[O.f]={k,u:(b.w/2-e.x)/dw,v:(b.h/2-e.y)/dh};phLive()}
@@ -851,13 +863,13 @@ function phDone(){const O=ppOv;if(!O)return;const a=phAdj(O.pic,O.t,O.f);if(Math
 const cardIds=s=>rankFor(s).arr.filter(x=>x.mp).flatMap(x=>x.team||[x.id]);
 let galF='story',galSid=null,galOff=new Set(),galC=new Map(),galQ=0,galY=0;
 const galItems=s=>[{id:'winner',k:'winner',l:'الفائز'},{id:'nums',k:'nums',l:'الأرقام'},{id:'photo',k:'photo',l:'الجماعية'}].concat(cardIds(s).map(p=>({id:'card:'+p,k:'card',pid:p,l:nm(s,p)})));
-const galKey=(s,x)=>{const h=phOf(x.k,s);return JSON.stringify([s.id,galF,x.id,h&&h.n,s.scores,s.subs,s.dec,s.name,s.day,s.players.map(p=>nm(s,p)),ident(),x.pid&&tourCount(s,x.pid)])};
+const galKey=(s,x)=>{const h=phOf(x.k,s,x.pid);return JSON.stringify([s.id,galF,x.id,h&&h.n,s.scores,s.subs,s.dec,s.name,s.day,s.players.map(p=>nm(s,p)),ident(),x.pid&&tourCount(s,x.pid)])};
 const galSel=s=>galItems(s).filter(x=>!galOff.has(x.id)&&(x.k!=='photo'||phOf('photo',s)));
 const galRdy=(s,x)=>{const c=galC.get(x.id);return c&&c.blob&&c.key===galKey(s,x)?c:null};
 function galPage(){const s=postTour();if(!s){orgPage=null;return rOrg()}if(galSid!==s.id){galSid=s.id;galOff.clear();galC.clear()}
-  const L=galItems(s),tile=x=>{const has=x.k==='photo'||x.k==='winner'?phOf(x.k,s):null;
+  const L=galItems(s),tile=x=>{const has=phOf(x.k,s,x.pid);
     if(x.k==='photo'&&!has)return `<div class="gt"><label class="gti gadd ${galF}"><b>+</b>اختر صورة الشباب<input type="file" id="ppphoto" accept="image/*"></label><span class="gtn">${x.l}</span></div>`;
-    return `<div class="gt"><button class="gti ${galF}" data-gsel="${esc(x.id)}" aria-pressed="${!galOff.has(x.id)}" aria-label="${esc(x.l)}"><span class="gth" data-gth="${esc(x.id)}"></span><i class="gck">✓</i></button><span class="gtn">${esc(x.l)}</span><button class="gto" data-org="${x.k}" ${x.pid?`data-pid="${esc(x.pid)}"`:''}>${x.k==='winner'&&!has?'أضف صورة':has?'تعديل':'عرض'}</button></div>`};
+    return `<div class="gt"><button class="gti ${galF}" data-gsel="${esc(x.id)}" aria-pressed="${!galOff.has(x.id)}" aria-label="${esc(x.l)}"><span class="gth" data-gth="${esc(x.id)}"></span><i class="gck">✓</i></button><span class="gtn">${esc(x.l)}</span><button class="gto" data-org="${x.k}" ${x.pid?`data-pid="${esc(x.pid)}"`:''}>${glassT(x.k)&&!has?'أضف صورة':has?'تعديل':'عرض'}</button></div>`};
   $('#v-org').innerHTML=`<button class="back" data-orgback="1">‹ المنظّم</button>
   <div class="sh"><span>${isT(s)?'صور البطولة':'صور الجلسة'} · ${esc(sName(s))}</span><button id="galall"></button></div>
   <div class="seg two wide">${[['story','ستوري'],['post','بوست']].map(([k,l])=>`<button data-galf="${k}" aria-pressed="${galF===k}">${l}</button>`).join('')}</div>
@@ -870,7 +882,7 @@ function galBar(){const b=$('#galshare'),s=postTour();if(!b||!s)return;const S=g
   b.disabled=!n||r<n;b.textContent=!n?'اختر صورة':r<n?`جاري التجهيز ${r} من ${n}`:n===1?'شارك الصورة':n===2?'شارك صورتين':`شارك ${n} ${n<=10?'صور':'صورة'}`;
   $('#galall').textContent=n?'شيل التحديد':'حدد الكل'}
 async function galDraw(){const q=++galQ,s=postTour();if(!s)return;
-  for(const x of galItems(s)){const pic=phOf(x.k,s);if(x.k==='photo'&&!pic||galRdy(s,x))continue;const key=galKey(s,x);let cv=null,blob=null;
+  for(const x of galItems(s)){const pic=phOf(x.k,s,x.pid);if(x.k==='photo'&&!pic||galRdy(s,x))continue;const key=galKey(s,x);let cv=null,blob=null;
     try{blob=await drawPost(x.k,galF,{s,pid:x.pid,photo:pic,thumb:c=>{cv=document.createElement('canvas');cv.width=330;cv.height=Math.round(c.height*330/c.width);const g=cv.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(c,0,0,cv.width,cv.height);c.width=c.height=0}})}catch(e){console.error(e)}
     if(q!==galQ||orgPage!=='all')return;if(blob){galC.set(x.id,{key,blob,cv});galPut(x.id,cv)}galBar();await new Promise(r=>setTimeout(r))}}
 const ppRedraw=()=>{clearTimeout(ppTm);ppTm=setTimeout(ppDraw,120)};
@@ -930,7 +942,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.gsel){galOff.has(d.gsel)?galOff.delete(d.gsel):galOff.add(d.gsel);b.setAttribute('aria-pressed',!galOff.has(d.gsel));galBar();return}
   if(b.id==='galall'){const s=postTour(),all=galSel(s).length;galOff=new Set(all?galItems(s).map(x=>x.id):[]);document.querySelectorAll('[data-gsel]').forEach(z=>z.setAttribute('aria-pressed',!all));galBar();return}
   if(b.id==='galshare'){const s=postTour(),L=galSel(s).map(x=>galRdy(s,x));if(L.length&&L.every(Boolean))shareBlob(L.map(c=>c.blob),'nuqta.png');return}
-  if(d.phz){const O=ppOv;if(!O)return;const B=phBox(O.t,O.f),m={x:B.w/2,y:B.h/2},z=+d.phz;if(z)phMove(m,m,z>0?1.2:1/1.2);else{const a=phAdj(O.pic,O.t,O.f);if(a.k<.99){delete O.pic.adj[O.f]}else{const F=phFit(O.pic,B,{k:0,u:.5,v:.5}),top=O.t==='winner'?Math.max(0,(glBox(O.f).y-F.dh)/2):(B.h-F.dh)/2;O.pic.adj[O.f]={k:0,u:.5,v:(B.h/2-top)/F.dh}}phMove(m,m,1)}phDone();return}
+  if(d.phz){const O=ppOv;if(!O)return;const B=phBox(O.t,O.f),m={x:B.w/2,y:B.h/2},z=+d.phz;if(z)phMove(m,m,z>0?1.2:1/1.2);else{const a=phAdj(O.pic,O.t,O.f);if(a.k<.99){delete O.pic.adj[O.f]}else{const F=phFit(O.pic,B,{k:0,u:.5,v:.5}),top=glassT(O.t)?Math.max(0,(glBox(O.f).y-F.dh)/2):(B.h-F.dh)/2;O.pic.adj[O.f]={k:0,u:.5,v:(B.h/2-top)/F.dh}}phMove(m,m,1)}phDone();return}
   if(d.ppadd){ppAddSheet(d.ppadd);return}
   if(d.ppdel!=null){const P=PP||(PP=ppLoad()),k=ppAddK;if(P.cx&&P.cx[k])P.cx[k]=P.cx[k].filter(v=>v!==d.ppdel);ppSave();ppAddSheet(k);ppCtl();return}
   if(d.ppc){PP=PP||ppLoad();const k=d.ppc;PP[k]=k==='tdur'?+d.v:d.v;if(k==='tstart'||k==='tdur')PP.time=ppTime(PP.tstart||'6:00',+PP.tdur||90);if(k==='players'&&(parseInt(PP.left)||0)>+d.v)PP.left=d.v;ppSave();ppCtl();ppRedraw();return}
@@ -938,7 +950,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.ppf){ppF=d.ppf;if(AFTER.includes(orgPage))galF=ppF;ppCtl();ppDraw();return}
   if(d.ppp){ppPid=d.ppp;ppCtl();ppDraw();return}
   if(b.id==='ppshare'){if(ppT==='photo'&&!phOf('photo',postTour())){toast('اختر الصورة أول');return}if(phTm)ppDraw();await ppReady;shareBlob(ppBlob,`nuqta-${ppT}-${ppF}.png`);return}
-  if(b.id==='ppnophoto'){delete PH[phKey(orgPage,postTour())];ppCtl();ppDraw();return}
+  if(b.id==='ppnophoto'){delete PH[phKey(orgPage,postTour(),ppPid)];ppCtl();ppDraw();return}
   if(b.id==='imgshare'){shareBlob(imgSheet.blob,imgSheet.fname);return}
   if(b.id==='imgback'){if(imgSheet.back==='menu')menuSheet();else msgSheet();return}
   if(b.id==='fsall'){const s=active();if(s)imgSheet('الجدول كامل',()=>fsBlobs(s),'nuqta-schedule.png','menu');return}
@@ -946,7 +958,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(b.id==='pmfull'){const s=active()||sessions.find(isT);imgSheet(isT(s)?'جدول البطولة كامل':'الجدول كامل',()=>fsBlobs(s),'nuqta-schedule.png',true);return}});
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.ppk;if(!k)return;PP=PP||ppLoad();PP[k]=e.target.value;ppSave();if(k==='date')ppCtl();ppRedraw()});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.ppk==='date'){PP=PP||ppLoad();PP.date=e.target.value;ppSave();ppCtl();ppRedraw()}});
-document.addEventListener('change',e=>{if(e.target.id!=='ppphoto')return;const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const s=postTour(),t=orgPage==='all'?'photo':orgPage;URL.revokeObjectURL(u);if(!s||t!=='photo'&&t!=='winner')return;Object.keys(PH).forEach(k=>{if(!k.endsWith('|'+s.id))delete PH[k]});PH[phKey(t,s)]=phMake(im);galOff.delete(t);if(orgPage==='all'){galY=0;orgPage=t;ppF=galF;render();window.scrollTo(0,0)}else{ppCtl();ppDraw()}};im.onerror=()=>{URL.revokeObjectURL(u);toast('ما قدرت أفتح الصورة')};im.src=u});
+document.addEventListener('change',e=>{if(e.target.id!=='ppphoto')return;const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f),im=new Image(),pid=ppPid,t=orgPage==='all'?'photo':orgPage;im.onload=()=>{const s=postTour();URL.revokeObjectURL(u);if(!s||orgPage!=='all'&&orgPage!==t||t!=='photo'&&!glassT(t))return;Object.keys(PH).forEach(k=>{if(!k.endsWith('|'+s.id))delete PH[k]});PH[phKey(t,s,pid)]=phMake(im);galOff.delete(t==='card'?'card:'+pid:t);if(orgPage==='all'){galY=0;orgPage=t;ppF=galF;render();window.scrollTo(0,0)}else{ppCtl();ppDraw()}};im.onerror=()=>{URL.revokeObjectURL(u);toast('ما قدرت أفتح الصورة')};im.src=u});
 document.addEventListener('submit',e=>{const f=e.target;if(f.id!=='ppaddf')return;e.preventDefault();const k=ppAddK,v=ppAddVal(k,$('#ppaddv').value);if(!v){toast(k==='tstart'?'اكتب الوقت مثل 7:30':k==='players'?'اكتب رقم من 4 إلى 60':'اكتب قيمة');return}
   const P=PP||(PP=ppLoad());P.cx=P.cx||{};const L=P.cx[k]=P.cx[k]||[];if(!L.includes(v))L.push(v);P[k]=v;if(k==='tstart')P.time=ppTime(v,+P.tdur||90);ppSave();closeSheet();ppCtl();ppRedraw();toast('انضاف «'+v+'»')});
 document.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='identf')return;e.preventDefault();const g=grp(),v=k=>f[k].value.trim();
