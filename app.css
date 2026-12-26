@@ -60,6 +60,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--tint);outline-o
 .rhead h3{margin:0;font-size:20px}
 .tmr{display:flex;align-items:center;gap:6px;background:var(--fill);border-radius:99px;padding:0 6px 0 12px;min-height:36px;font-variant-numeric:tabular-nums;font-weight:700}
 .tmr button{min-height:30px;padding:0 10px;border-radius:99px;background:var(--acc);color:var(--on-acc);font-size:14px}
+.tonce{margin:0 16px 8px}
 .tmr.late{color:var(--red)}.tmr.soon{color:var(--orange)}
 .mt{padding:6px 16px 10px}
 .mt+.mt{border-top:.5px solid var(--sep)}
@@ -325,7 +326,7 @@ body.hideamt input[inputmode=tel]{-webkit-text-security:disc;filter:blur(4px)}
 .hdr{position:relative;z-index:7}
 /* ربط جوالين */
 html.guest .tabs [data-t=hist],html.guest .tabs [data-t=org],html.guest #subbtn,html.guest #editp,html.guest .sact,html.guest [data-save],html.guest [data-focus],html.guest #demoBtn,html.guest #gsel{display:none!important}
-html.viewer .sc{pointer-events:none}html.viewer #tgo{display:none!important}
+html.viewer .sc{pointer-events:none}html.viewer .tmr{display:none!important}
 .sydot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--sub);margin-inline-end:8px;vertical-align:middle}
 .sydot.on{background:var(--inc)}.sydot.off{background:var(--orange)}
 #sybtn.syon{color:var(--inc)}#sybtn.syon.syoff{color:var(--orange)}

@@ -1,5 +1,5 @@
 /* فتح سريع وبدون نت (من sw-template.js): الشبكة أولًا، ولو ما ردّت خلال ثانيتين يفتح من الذاكرة. غيّر V مع كل نشر */
-const V = 'padel-v51';
+const V = 'padel-v52';
 const SHELL = ['./', 'index.html', 'ux-kit.css', 'ux-kit.js', 'app.css', 'motion.js', 'app-ux.js', 'app.js', 'boot.js', 'land.js', 'sched.js', 'manifest.webmanifest', 'thmanyah-sans-regular.woff2', 'thmanyah-sans-bold.woff2', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('padel-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
