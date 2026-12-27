@@ -168,7 +168,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--tint);outline-o
 .pchips button{min-height:40px;padding:0 6px;border-radius:12px;background:var(--fill);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pchips button[aria-pressed=true]{background:var(--acc);color:var(--on-acc);font-weight:700}
 .pchips .ppadd{background:none;border:1.5px dashed var(--sep,rgba(128,128,128,.45));color:var(--tint);font-weight:700}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two .btn{margin:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two .btn{margin:0}.two .btn:has(+[hidden]){grid-column:1/-1}.two+.foot{text-align:center}.svh+.btn{margin-top:10px}
 .wnr{font-weight:700;font-size:17px;margin:8px 0}
 .shimg.story{max-height:62vh;width:auto;max-width:100%;margin:0 auto}
 .orow{width:100%;text-align:start}

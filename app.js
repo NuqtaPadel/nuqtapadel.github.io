@@ -517,10 +517,10 @@ async function shareSheet(s){
   if(!$('#sheetbg').classList.contains('on'))return;
   $('#sheet').innerHTML=`<div class="grab"></div><h4>مشاركة الترتيب</h4>
   <div class="seg two wide" style="margin:6px 0 8px">${[['post','بوست'],['story','ستوري']].map(([k,l])=>`<button data-shf="${k}" aria-pressed="${shFmt===k}">${l}</button>`).join('')}</div>
-  <p>${canFile?'شارك الصورة مباشرة، أو انسخ النص.':'اضغط مطولاً على الصورة لحفظها أو مشاركتها.'}</p>
+  <p>${file?'شارك الصورة أو احفظها، أو انسخ النص.':'ما قدرت أجهز الصورة. انسخ النص.'}</p>
 
   ${imgURL?`<img class="shimg${shFmt==='story'?' story':''}" src="${imgURL}" alt="صورة الترتيب">`:''}
-  <div style="margin-top:12px">${canFile?'<button class="btn pri" id="shimg">مشاركة الصورة</button>':''}<button class="btn sec" id="shtxt">نسخ النص للواتساب</button><button class="btn sec" data-close="1">إغلاق</button></div>`;
+  <div style="margin-top:12px">${canFile?shareSave('shimg','shsave'):file?'<button class="btn pri" id="shsave">حفظ الصورة</button>'+saveHint():''}</div><div style="margin-top:10px"><button class="btn sec" id="shtxt">نسخ النص للواتساب</button><button class="btn sec" data-close="1">إغلاق</button></div>`;
   shareSheet.file=file;shareSheet.s=s;
 }
 function shareText(s){const {arr,eq}=rankFor(s);
@@ -907,16 +907,27 @@ async function drawPost(type,fmt,o={}){
   B.forEach(([h,d])=>{d(y);y+=h+gap});
   return await done();
 }
-async function shareBlob(b,name){const bs=(Array.isArray(b)?b:[b]).filter(Boolean);if(!bs.length)return;
-  const files=bs.map((x,i)=>{let n=bs.length>1?name.replace(/(\.\w+)$/,`-${i+1}$1`):name;if(x.type==='image/jpeg')n=n.replace(/\.png$/,'.jpg');return new File([x],n,{type:x.type||'image/png'})});
+const imgFiles=(b,name)=>{const bs=(Array.isArray(b)?b:[b]).filter(Boolean);
+  return bs.map((x,i)=>{let n=bs.length>1?name.replace(/(\.\w+)$/,`-${i+1}$1`):name;if(x.type==='image/jpeg')n=n.replace(/\.png$/,'.jpg');return new File([x],n,{type:x.type||'image/png'})})};
+function dlFiles(files){files.forEach((f,i)=>setTimeout(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)},i*400));toast(files.length>1?`انحفظت ${files.length} صور`:'انحفظت الصورة')}
+/* الملفات لحالها بدون title أو text: سفاري يحول العنوان إلى نص مع الصورة، فيختفي «حفظ الصورة» من قائمة الآيفون */
+async function shareBlob(b,name){const files=imgFiles(b,name);if(!files.length)return;
   if(navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files});return}catch(e){if(e&&e.name==='AbortError')return}}
-  files.forEach((f,i)=>setTimeout(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)},i*400));toast(files.length>1?`انحفظت ${files.length} صور`:'انحفظت الصورة')}
+  dlFiles(files)}
+/* الآيباد يعرّف نفسه كماك، فنفرقه باللمس */
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;
+/* الحفظ: ملف ينزل مباشرة. الآيفون ما يسمح لتطبيق ويب يحط صورة في «الصور» إلا من قائمته، فنفتحها */
+async function saveBlob(b,name){const files=imgFiles(b,name);if(!files.length)return;
+  if(IOS&&navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files})}catch(e){if(e&&e.name!=='AbortError')toast('ما فتحت القائمة، اضغط حفظ مرة ثانية')}return}
+  dlFiles(files)}
+const saveHint=()=>IOS?'<p class="foot svh">من القائمة اختر «حفظ الصورة» أو <bdi>Save Image</bdi></p>':'';
+const shareSave=(sh,sv,l='مشاركة',n=1)=>`<div class="two"><button class="btn pri" id="${sh}">${l}</button><button class="btn sec" id="${sv}">${n>1?'حفظ الصور':'حفظ الصورة'}</button></div>${saveHint()}`;
 async function imgSheet(title,mk,name,back){openSheet(`<h4>${esc(title)}</h4><p class="ldc">${LDB}جاري تجهيز الصورة…</p><div style="margin-top:10px"><button class="btn sec" data-close="1">إغلاق</button></div>`);
   let b=null;try{b=await mk()}catch(e){console.error(e)}if(!$('#sheetbg').classList.contains('on'))return;
   if(!b){$('#sheet').innerHTML=`<div class="grab"></div><h4>${esc(title)}</h4><p>ما قدرت أجهز الصورة.</p><button class="btn sec" data-close="1">إغلاق</button>`;return}
   (imgSheet.urls||[]).forEach(u=>URL.revokeObjectURL(u));const bs=Array.isArray(b)?b:[b];imgSheet.urls=bs.map(x=>URL.createObjectURL(x));imgSheet.blob=b;imgSheet.fname=name;imgSheet.back=back;
   $('#sheet').innerHTML=`<div class="grab"></div><h4>${esc(title)}</h4><p>${bs.length>1?`${bs.length} صور، تنرسل مع بعض.`:'شاركها في الواتساب أو احفظها.'}</p><div class="ppv sm2${bs.length>1?' multi':''}">${imgSheet.urls.map(u=>`<img class="shimg" src="${u}" alt="${esc(title)}">`).join('')}</div>
-  <div style="margin-top:12px"><button class="btn pri" id="imgshare">مشاركة / حفظ</button>${back?'<button class="btn sec" id="imgback">رجوع</button>':''}<button class="btn sec" data-close="1">إغلاق</button></div>`}
+  <div style="margin-top:12px">${shareSave('imgshare','imgsave','مشاركة',bs.length)}</div><div style="margin-top:10px">${back?'<button class="btn sec" id="imgback">رجوع</button>':''}<button class="btn sec" data-close="1">إغلاق</button></div>`}
 
 /* ---------- the المنظّم tab ---------- */
 const PPN={announce:'إعلان بطولة',seats:'باقي مقاعد'};AFTER.forEach(k=>{PPN[k]=DZ[k].l});
@@ -937,7 +948,7 @@ function ppPage(){const t=orgPage,s=postTour();ppT=t;if(AFTER.includes(t)){if(!s
   $('#v-org').innerHTML=`<button class="back" data-orgback="1">‹ ${AFTER.includes(t)?isT(s)?'صور البطولة':'صور الجلسة':'المنظّم'}</button>
   <div class="sh"><span>${PPN[t]}${AFTER.includes(t)?' · '+esc(sName(s)):''}</span></div>
   <div class="ppv" id="ppst">${LDB}</div><div id="phct"></div>
-  <div style="margin-top:12px"><button class="btn pri" id="ppshare">مشاركة / حفظ</button></div>
+  <div style="margin-top:12px">${shareSave('ppshare','ppsave')}</div>
   <div id="ppctl"></div>`;
   ppBlob=null;ppCtl();ppDraw()}
 const PPADD={venue:['المكان','مثلاً: بادل الشاطئ'],players:['عدد اللاعبين','رقم، مثلاً 24'],level:['المستوى','مثلاً: B+'],fee:['الرسوم','رقم، مثلاً 60'],prize:['جائزة الأول','رقم أو نص، مثلاً 250'],prize2:['جائزة الثاني','مثلاً: كرات بادل'],fmt:['النظام','مثلاً: فرق ثابتة'],tstart:['البداية','مثل 7:30']};
@@ -1046,12 +1057,13 @@ function galPage(){const s=postTour();if(!s){orgPage=null;return rOrg()}if(mdWai
   <div id="glib">${glibHTML()}</div>
   <div class="seg two wide" style="margin-top:12px">${[['story','ستوري'],['post','بوست'],['square','مربع']].map(([k,l])=>`<button data-galf="${k}" aria-pressed="${galF===k}">${l}</button>`).join('')}</div>
   ${DZG.map(([g,l])=>{const G=L.filter(x=>x.g===g);return `<div class="sh"><span>${g==='t'&&!isT(s)?'الجلسة':l}</span><button data-galg="${g}"></button></div><div class="gal">${G.map(tile).join('')}</div>`}).join('')}
-  <div class="galbar"><button class="btn pri" id="galshare"></button></div>`;
+  <div class="galbar"><div class="two"><button class="btn pri" id="galshare"></button><button class="btn sec" id="galsave"></button></div>${saveHint()}</div>`;
   L.forEach(x=>{const c=galRdy(s,x);if(c)galPut(x.id,c.cv)});galBar();galDraw()}
 function galPut(id,cv){const e=[...document.querySelectorAll('[data-gth]')].find(z=>z.dataset.gth===id);if(e)e.replaceChildren(cv)}
 const galGrp=(s,g)=>galItems(s).filter(x=>x.g===g&&!dzMiss(x.k,s,x.pid));
 function galBar(){const b=$('#galshare'),s=postTour();if(!b||!s)return;const S=galSel(s),r=S.filter(x=>galRdy(s,x)).length,n=S.length;
   b.disabled=!n||r<n;b.textContent=!n?'حدد الصور اللي تشاركها':r<n?`جاري التجهيز ${r} من ${n}`:n===1?'شارك الصورة':n===2?'شارك صورتين':`شارك ${n} ${n<=10?'صور':'صورة'}`;
+  const v=$('#galsave'),h=$('.galbar .svh');v.hidden=!n;v.disabled=b.disabled;v.textContent=n>1?'حفظ الصور':'حفظ الصورة';if(h)h.hidden=!n;
   document.querySelectorAll('[data-galg]').forEach(z=>{const G=galGrp(s,z.dataset.galg);z.hidden=!G.length;z.textContent=G.length&&G.every(x=>galOn.has(x.id))?'شيل التحديد':'حدد الكل'})}
 async function galDraw(){const q=++galQ,s=postTour();if(!s)return;
   for(const x of galItems(s)){if(dzMiss(x.k,s,x.pid)||galRdy(s,x))continue;let cv=null,blob=null;
@@ -1126,7 +1138,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.phslot){ppSlot=+d.phslot;if(ppOv&&ppOv.pics[ppSlot])ppOv.cur=ppSlot;phStrip();return}
   if(d.dzo!=null){const M=MD[d.k];if(d.dzo&&!(d.k==='pick'&&b===b.parentNode.firstElementChild))M[orgPage]=d.dzo;else delete M[orgPage];mdSave();ppCtl();ppDraw();return}
   if(b.id==='dzreset'){const t=orgPage;['tx','who','pick'].forEach(k=>delete MD[k][t]);dzKeys(t).forEach(k=>delete MD.adj[k]);mdSave();ppCtl();ppDraw();toast('رجع الأصل');return}
-  if(b.id==='galshare'){const s=postTour(),L=galSel(s).map(x=>galRdy(s,x));if(L.length&&L.every(Boolean))shareBlob(L.map(c=>c.blob),'nuqta.png');return}
+  if(b.id==='galshare'||b.id==='galsave'){const s=postTour(),L=galSel(s).map(x=>galRdy(s,x));if(L.length&&L.every(Boolean))(b.id==='galsave'?saveBlob:shareBlob)(L.map(c=>c.blob),'nuqta.png');return}
   if(d.phz){const O=ppOv;if(!O||!O.pic)return;const B=phBox(O.t,O.f,O.cur),m={x:B.w/2,y:B.y+B.h/2},z=+d.phz;if(z)phMove(m,m,z>0?1.2:1/1.2);else{const a=phAdj(O.pic,O.t,O.f,O.cur);O.pic.adj[O.f]=a.k<.99?phCov(O.pic,O.t,B):phFull(O.pic,O.t,O.f,B);phMove(m,m,1)}phDone();return}
   if(d.ppadd){ppAddSheet(d.ppadd);return}
   if(d.ppdel!=null){const P=PP||(PP=ppLoad()),k=ppAddK;if(P.cx&&P.cx[k])P.cx[k]=P.cx[k].filter(v=>v!==d.ppdel);ppSave();ppAddSheet(k);ppCtl();return}
@@ -1134,9 +1146,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.ppn){PP=PP||ppLoad();const tot=parseInt(PP.players)||0;PP.left=String(Math.max(0,Math.min(tot,(parseInt(PP.left)||0)+ +d.ppn)));ppSave();ppCtl();ppRedraw();return}
   if(d.ppf){ppF=d.ppf;if(AFTER.includes(orgPage))galF=ppF;ppCtl();ppDraw();return}
   if(d.ppp){ppPid=d.ppp;ppCtl();ppDraw();return}
-  if(b.id==='ppshare'){{const m=AFTER.includes(ppT)&&dzMiss(ppT,postTour(),ppPid);if(m){toast(m);return}}if(phTm||ppTm)ppDraw();await ppReady;shareBlob(ppBlob,`nuqta-${ppT}-${ppF}.png`);return}
+  if(b.id==='ppshare'||b.id==='ppsave'){{const m=AFTER.includes(ppT)&&dzMiss(ppT,postTour(),ppPid);if(m){toast(m);return}}if(phTm||ppTm)ppDraw();await ppReady;(b.id==='ppsave'?saveBlob:shareBlob)(ppBlob,`nuqta-${ppT}-${ppF}.png`);return}
   if(b.id==='ppnophoto'){mdSet(postTour(),mdKey(orgPage,ppPid,ppSlot),0);ppCtl();ppDraw();return}
   if(b.id==='pplog'){const s=postTour(),pid=ppPid,f=ppF;if(s)imgSheet('بطاقة وسجل '+nm(s,pid),async()=>[await drawPost('card',f,dzOpt('card',s,pid)),await drawPost('plog',f,{s,pid})],'nuqta-card.png');return}
+  if(b.id==='imgsave'){saveBlob(imgSheet.blob,imgSheet.fname);return}
   if(b.id==='imgshare'){shareBlob(imgSheet.blob,imgSheet.fname);return}
   if(b.id==='imgback'){if(imgSheet.back==='menu')menuSheet();else msgSheet();return}
   if(b.id==='fsall'){const s=active();if(s)imgSheet('الجدول كامل',()=>fsBlobs(s),'nuqta-schedule.png','menu');return}
@@ -1533,7 +1546,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='attok'){await applyAttendance();return}
   if(b.id==='share'){const s=active()||sessions[0];s&&shareSheet(s);return}
   if(d.sharei){const s=sessions.find(x=>x.id===d.sharei);s&&shareSheet(s);return}
-  if(b.id==='shimg'){const f=shareSheet.file;try{await navigator.share({files:[f],title:'ترتيب بادل سوشل'})}catch(e){}return}
+  if(b.id==='shimg'||b.id==='shsave'){const f=shareSheet.file;if(f)(b.id==='shsave'?saveBlob:shareBlob)(f,f.name);return}
   if(b.id==='shtxt'){copyText(shareSheet.s,b);return}
   if(d.prof){profile(d.prof);return}
   if(d.dec||d.undec){const s0=allSessions.find(x=>x.id===d.sid);if(!s0)return;const s=clone(s0),t=openTie(s);if(d.undec){if(s.decs)delete s.decs[d.undec];delete s.dec}else if(t&&tieLeft(t).includes(d.dec))decAdd(s,t,d.dec);else return;undoSnap=s0;await saveSession(s);if(d.dec)toast(`${nm(s,d.dec)} ${tiePl(t)}`,true);return}
@@ -1792,7 +1805,7 @@ function rMe(){const v=$('#v-me'),s=active()||sessions[0];if(!s){v.innerHTML=syG
   const X=s.schedule.map((r,i)=>meRound(s,i,me)),n=s.schedule.length,c=curRound(s),ord=c<0?[]:Array.from({length:n},(_,k)=>(c+k)%n).filter(i=>!roundDone(s,i));
   const ob=me.id&&rankFor(s).arr.find(o=>o.team?o.team.includes(me.id):o.id===me.id),hasCard=s.done&&ob&&ob.mp&&!ob.out;
   const who=`<div class="mewho"><b>${esc(me.n)}</b><button class="lnk" id="mechg">تغيير الاسم</button></div>`;
-  const cardH=hasCard?`<div class="sh"><span>بطاقتي</span></div><div class="ppv">${LDB}<img class="shimg" id="mecard" alt="بطاقة ${esc(me.n)}"></div><div style="margin-top:12px"><button class="btn pri" id="meshare">شارك بطاقتك في ستوريك</button><button class="btn sec" id="melog">سجل مبارياتك صورة</button></div>`:'';
+  const cardH=hasCard?`<div class="sh"><span>بطاقتي</span></div><div class="ppv">${LDB}<img class="shimg" id="mecard" alt="بطاقة ${esc(me.n)}"></div><div style="margin-top:12px"><button class="btn pri" id="meshare">شارك بطاقتك في ستوريك</button><button class="btn sec" id="mesave">حفظ الصورة</button>${saveHint()}<button class="btn sec" id="melog">سجل مبارياتك صورة</button></div>`:'';
   v.innerHTML=who+(s.done?`<div class="mecd"><div class="mek">${esc(sName(s))}</div><div class="meh">خلصت ${meGame(s)}، شكراً على مشاركتك</div></div>`:syBar()+meHero(s,me,X,ord))+meRank(s,me)+cardH+meSched(s,me,X);
   if(hasCard)meDraw(s,me)}
 /* البطاقة تنرسم مرة وحدة لكل نتيجة، والرسم الجاي للصفحة ياخذها جاهزة */
@@ -1805,7 +1818,7 @@ if(VIEWC)document.addEventListener('click',e=>{const b=e.target.closest('button'
   if(d.me&&s)meSet({c:VIEWC,id:d.me,n:nm(s,d.me)});else if(d.mesub)meSet({c:VIEWC,n:d.mesub});
   else if(b.id==='mewatch'){meSet({watch:1});tab='play'}else if(b.id==='mechg')meSet(null);
   else if(b.id==='melog'){const me=s&&meNow(s);if(me&&me.id)imgSheet('سجل مبارياتك',()=>drawPost('plog','story',{s,pid:me.id}),'nuqta-matches.png');return}
-  else if(b.id==='meshare'){if(meCard.blob)shareBlob(meCard.blob,'nuqta-card.png');else toast('البطاقة تتجهز، جرّب بعد ثانية');return}else return;
+  else if(b.id==='meshare'||b.id==='mesave'){if(meCard.blob)(b.id==='mesave'?saveBlob:shareBlob)(meCard.blob,'nuqta-card.png');else toast('البطاقة تتجهز، جرّب بعد ثانية');return}else return;
   render();window.scrollTo(0,0)});
 function syStart(){const s=active();if(!s)return;const c=String(Math.floor(1e5+Math.random()*9e5));SY={code:c,sid:s.id,seen:{},adopted:{},ack:{}};sySave();syNet.ok=null;sySheet();render();syTick()}
 function syStop(){SY=null;sySave()}
