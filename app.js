@@ -575,8 +575,9 @@ async function phUse(ph){if(!ph.cv){ph.ld=ph.ld||new Promise((ok,no)=>{const u=U
 const phBox=(t,f)=>({w:1080,h:f==='story'?1920:1350});
 /* لوح الزجاج في صورة الفائز: يغبّش اللي وراه، ويغمق لحاله إذا الصورة فاتحة عشان الاسم ينقرأ دايماً.
    التغبيش بالحساب على نسخة صغيرة (Safari ما يدعم filter في الكانفس)، ونفسه في المعاينة والصورة النهائية */
-const glBox=f=>f==='story'?{x:56,y:1190,w:968,h:510,r:52}:{x:56,y:848,w:968,h:446,r:48};
-function glPaint(g,f){const b=glBox(f),q=g.canvas.width/1080,w=121,h=Math.round(b.h/8),c=document.createElement('canvas'),m=document.createElement('canvas');
+/* v = ارتفاع المحتوى. اللوح يطلع لفوق على قد محتواه، ومكانه محفوظ مع الرسمة (c.gb) عشان المعاينة تطابق النهائية */
+const glBox=(f,v)=>{const h=Math.round(v*(f==='story'?1.14:1));return f==='story'?{x:56,y:1700-h,w:968,h,r:52}:{x:56,y:1294-h,w:968,h,r:48}};
+function glPaint(g,b){const q=g.canvas.width/1080,w=121,h=Math.round(b.h/8),c=document.createElement('canvas'),m=document.createElement('canvas');
   m.width=w*4;m.height=h*4;const k=m.getContext('2d');k.imageSmoothingQuality='high';k.drawImage(g.canvas,b.x*q,b.y*q,b.w*q,b.h*q,0,0,m.width,m.height);
   c.width=w;c.height=h;const z=c.getContext('2d',{willReadFrequently:true});z.imageSmoothingQuality='high';z.drawImage(m,0,0,w,h);
   const I=z.getImageData(0,0,w,h),d=I.data,R=3,line=(o,st,n)=>{const v=new Float32Array(n),at=i=>v[i<0?0:i>=n?n-1:i];for(let ch=0;ch<3;ch++){for(let i=0;i<n;i++)v[i]=d[o+i*st+ch];let t=0;for(let i=-R;i<=R;i++)t+=at(i);for(let i=0;i<n;i++){d[o+i*st+ch]=t/(2*R+1);t+=at(i+R+1)-at(i-R)}}};
@@ -606,6 +607,7 @@ async function drawPost(type,fmt,o={}){
   /* layouts that can grow taller than the format */
   const PS_HEAD=274,PS_MIN=74,FS={title:50,row:58,rest:46,gap:28};
   if(type==='psched'){const n=s.schedule.length,need=top+104+PS_HEAD+n*PS_MIN+80+padB+40;if(need>H)H=need}
+  if(type==='plog'){const need=top+104+PS_HEAD+plRounds(s,o.pid).length*PS_MIN+170+padB+60;if(need>H)H=need}
   const fsR=type==='fsched'?(o.rounds||s.schedule.map((r,i)=>i)):null;
   if(type==='fsched'){let need=top+104+170;fsR.forEach(ri=>need+=fsH(s.schedule[ri]));need+=padB+40;H=Math.max(1350,need)}
   const bot=H-padB;
@@ -620,7 +622,6 @@ async function drawPost(type,fmt,o={}){
   if(photo&&!o.over)await phUse(photo);
   g.fillStyle=INK;if(!photo||!o.over)g.fillRect(0,0,W,H);
   if(photo&&!o.over)phPaint(g,photo,phBox(type,fmt),phAdj(photo,type,fmt));
-  if(glass&&!o.over)glPaint(g,fmt);
   if(photo&&type==='photo'){let gr=g.createLinearGradient(0,0,0,top+200);gr.addColorStop(0,'rgba(16,38,59,.8)');gr.addColorStop(1,'rgba(16,38,59,0)');g.fillStyle=gr;g.fillRect(0,0,W,top+200);
     gr=g.createLinearGradient(0,H*.5,0,H);gr.addColorStop(0,'rgba(16,38,59,0)');gr.addColorStop(.6,'rgba(16,38,59,.85)');gr.addColorStop(1,INK);g.fillStyle=gr;g.fillRect(0,H*.5,W,H*.5)}
   if(glass){const gr=g.createLinearGradient(0,0,0,top+200);gr.addColorStop(0,'rgba(16,38,59,.8)');gr.addColorStop(.5,'rgba(16,38,59,.5)');gr.addColorStop(1,'rgba(16,38,59,0)');g.fillStyle=gr;g.fillRect(0,0,W,top+200)}
@@ -628,9 +629,19 @@ async function drawPost(type,fmt,o={}){
   // header: logo + name + tag
   {const y=top,m=54,mx=R-m;g.strokeStyle=SAND;g.lineWidth=5;rr(mx+2.5,y+2.5,m-5,m-5,12);g.stroke();g.fillStyle=SAND;g.fillRect(mx+m/2-2.5,y,5,m);
     dot(mx+m/2,y+m/2,15,INK);dot(mx+m/2,y+m/2,10,LIME);
-    const nw=T(I.name||'نقطة',mx-16,y+42,{z:42,w:700,max:CW*.55,min:28});if(glass){if(I.handle)T(I.handle,X,y+38,{z:28,col:sa(.9),al:'left',dir:'ltr',max:Math.max(80,CW-m-16-nw-30),min:16})}else if(I.tag)T(I.tag,X,y+38,{z:type==='card'&&story?32:24,col:sa(.6),al:'left',max:Math.max(80,CW-m-16-nw-30),min:16})}
+    const nw=T(I.name||'نقطة',mx-16,y+42,{z:42,w:700,max:CW*.55,min:28});if(glass){const L=[[I.tag,'rtl'],[I.handle,'ltr']].filter(x=>x[0]);L.forEach(([t,dir],i)=>T(t,X,y+(L.length>1?20+i*38:38),{z:28,col:sa(.9),al:'left',dir,max:Math.max(80,CW-m-16-nw-30),min:16}))}else if(I.tag)T(I.tag,X,y+38,{z:type==='card'&&story?32:24,col:sa(.6),al:'left',max:Math.max(80,CW-m-16-nw-30),min:16})}
   if(I.handle&&!glass)T(I.handle,X,bot,{z:type==='card'&&story?32:24,col:sa(.55),al:'left',dir:'ltr'});
-  const done=()=>o.over?c:new Promise(r0=>{const r=b=>{if(o.thumb)o.thumb(c);r0(b)};photo?c.toBlob(r,'image/jpeg',.92):/sched/.test(type)?c.toBlob(r,'image/jpeg',.95):c.toBlob(r,'image/png')});
+  const done=()=>o.over?c:new Promise(r0=>{const r=b=>{if(o.thumb)o.thumb(c);r0(b)};photo?c.toBlob(r,'image/jpeg',.92):/sched|plog/.test(type)?c.toBlob(r,'image/jpeg',.95):c.toBlob(r,'image/png')});
+  /* وسام الحضور: ملعب صغير ورقم البطولة في نصه */
+  const medal=(x,y,w,h,col,n)=>{const H=h*210/178,lw=Math.round(H*.045),cr=H*.2,cx=x+w/2,cy=y+h/2;g.strokeStyle=col;g.lineWidth=lw;rr(x+lw/2,y+lw/2,w-lw,h-lw,H*.09);g.stroke();g.fillStyle=col;g.fillRect(x+lw/2,cy-lw/2,w-lw,lw);
+    dot(cx,cy,cr+lw*1.6,INK);dot(cx,cy,cr,col);T(String(n),cx,cy+cr*.4,{z:Math.round(cr*1.1),w:700,col:INK,al:'center'})};
+  /* لوح الزجاج على قد المحتوى (v)، ويرجّع مقاساته */
+  const glOpen=v=>{const b=c.gb=glBox(fmt,v),q=story?1.14:1;if(!o.over)glPaint(g,b);return{b,q,xl:b.x+52,xr:b.x+b.w-52,w0:b.w-104,Y:v=>b.y+v*q}};
+  /* خط المركز بعد كل جولة: r = [نقطة الطرف، نقطة الوسط]، z = [رقم المركز، رقم الجولة] */
+  const plot=(RP,{xr,xl,yt,yb,yn,r,z,lift,nc})=>{const P=RP.path,px=i=>xr-(xr-xl)*i/(P.length-1),py=v=>yt+(yb-yt)*(v-1)/Math.max(1,RP.n-1);
+    g.strokeStyle=LIME;g.lineWidth=6;g.lineJoin=g.lineCap='round';g.beginPath();let on=false;P.forEach((v,i)=>{if(!v)return;on?g.lineTo(px(i),py(v)):g.moveTo(px(i),py(v));on=true});g.stroke();
+    const f=P.findIndex(v=>v),e1=P.length-1;P.forEach((v,i)=>{T(String(i+1),px(i),yn,{z:z[1],col:nc,al:'center'});if(!v)return;const e=i===f||i===e1;dot(px(i),py(v),e?r[0]:r[1],LIME);if(e)T(String(v),px(i),py(v)-lift,{z:z[0],w:700,al:'center'})})};
+  const axis=(RP,{yt,yb,l0,l1})=>{g.strokeStyle=sa(.14);g.lineWidth=2;[yt,RP.n>1?yb:yt].forEach(y=>{g.beginPath();g.moveTo(l0,y);g.lineTo(l1,y);g.stroke()})};
   const kickAt=(t,y)=>T(t,R,y+32,{z:32,w:700,col:LIME,max:CW});
 
   /* ---- schedule for one player ---- */
@@ -648,6 +659,24 @@ async function drawPost(type,fmt,o={}){
         T('معك '+x.mate,xr,y+h*.44,{z:f1,w:700,max:mw,min:16});T('ضد '+x.op.join(' و'),xr,y+h*.44+f1*1.12,{z:f2,col:sa(.75),max:mw,min:14})}
       y+=rh});
     T(left?`باقي ${cntW(left,W_RD)}، تتركب حسب الترتيب أول بأول`:'بالتوفيق، نشوفك في الملعب',W/2,Math.min(bot-40,y+50),{z:30,col:sa(.65),al:'center'});
+    return await done()}
+
+  /* ---- سجل مباريات لاعب: كل جولة بنتيجتها، نتيجته أول ثم الخصم، ونفس حساب الترتيب للمجموع ---- */
+  if(type==='plog'){const id=o.pid,rows=plRounds(s,id).map(ri=>{let x={ri,rest:true};s.schedule[ri].m.forEach((m,mi)=>m.forEach((t,ti)=>{if(!t.includes(id))return;const sc=s.scores[ri+'_'+mi],sb=subOf(s,ri,id);
+      x=sb&&(sb.w||s.absent!=null)?{ri,by:sb}:{ri,sb,mate:t.filter(z=>z!==id).map(z=>pn(s,ri,z)),op:m[1-ti].map(z=>pn(s,ri,z)),sc:sc?[+sc[ti],+sc[1-ti]]:null}}));return x}).filter(x=>x.rest||x.by||x.sc),n=rows.length||1;
+    const L=rankFor(s).arr.filter(x=>x.mp),i=L.findIndex(x=>x.team?x.team.includes(id):x.id===id),ob=L[i]||{pts:0,avg:0,w:0,mp:0},eq=rankFor(s).eq;let y=top+104;
+    kickAt('سجل مباريات '+sName(s),y);y+=68;T(nm(s,id),R,y+92,{z:96,w:700,max:CW,min:36});y+=150;
+    const th=150,avail=bot-60-th-20-y,rh=Math.max(PS_MIN,Math.min(story?128:104,Math.floor(avail/n))),h=rh-10,f1=Math.min(40,Math.round(h*.38)),f2=Math.round(f1*.84),cr=Math.min(32,h*.34),sw=200;
+    rows.forEach(x=>{const off=x.rest||x.by,mid=y+h/2;if(off){g.strokeStyle=sa(.22);g.lineWidth=2;g.setLineDash([10,8]);rr(X+1,y+1,CW-2,h-2,18);g.stroke();g.setLineDash([])}else{g.fillStyle=sa(.08);rr(X,y,CW,h,18);g.fill()}
+      const cx=R-20-cr,xr=cx-cr-20;dot(cx,mid,cr,off?sa(.25):SAND);T(String(x.ri+1),cx,mid+cr*.42,{z:Math.round(cr*1.15),w:700,col:INK,al:'center'});
+      if(off){T(x.rest?'راحة':(x.by.w?'كمّل مكانك ':'لعب بدالك ')+x.by.n,xr,mid+f1*.36,{z:f1,w:700,col:sa(.6),max:CW-160});y+=rh;return}
+      const[a,b]=x.sc,win=a>b,ink=win?INK:SAND,mw=xr-(X+sw+28);g.fillStyle=win?LIME:sa(.1);rr(X+8,y+8,sw,h-16,14);g.fill();
+      const sx=X+8+sw/2,zs=Math.round(h*.46);T(String(a),sx+16,y+h*.53,{z:zs,w:700,col:ink,al:'left',dir:'ltr'});T('–',sx,y+h*.51,{z:Math.round(zs*.8),col:ink,al:'center'});T(String(b),sx-16,y+h*.53,{z:zs,w:700,col:win?'rgba(16,38,59,.7)':sa(.7),al:'right',dir:'ltr'});
+      T(win?'فوز':a<b?'خسارة':'تعادل',sx,y+h*.82,{z:Math.round(h*.25),w:700,col:win?'rgba(16,38,59,.8)':sa(.8),al:'center'});
+      T((x.mate.length?'معك '+x.mate.join(' و'):'لعبت')+(x.sb?' · بديلك '+x.sb.n:''),xr,y+h*.44,{z:f1,w:700,max:mw,min:16});T('ضد '+x.op.join(' و'),xr,y+h*.44+f1*1.12,{z:f2,col:sa(.75),max:mw,min:14});y+=rh});
+    y=Math.min(y+10,bot-60-th);const tw=(CW-32)/3;
+    [['المركز',ob.out?'—':String(i+1),ob.out?'انسحب':'من '+L.length,i<3&&i>=0&&!ob.out],[fmtOf(s).count==='pts'?'النقاط':'الأشواط',eq?String(ob.pts):ob.avg.toFixed(1),eq?'':'معدل'],['الفوز',String(ob.w),'من '+ob.mp]].forEach(([k,v,u,hl],j)=>{const x=R-j*(tw+16),c2=hl?'rgba(16,38,59,.75)':sa(.7);
+      g.fillStyle=hl?LIME:sa(.08);rr(x-tw,y,tw,th,24);g.fill();T(k,x-26,y+44,{z:28,col:c2});const vw=T(v,x-26,y+th-26,{z:78,w:700,col:hl?INK:SAND,max:tw-140,min:36});if(u)T(u,x-26-vw-14,y+th-28,{z:28,col:c2,max:tw-52-vw-14})});
     return await done()}
 
   /* ---- full schedule for the group ---- */
@@ -703,10 +732,12 @@ async function drawPost(type,fmt,o={}){
   }else if(type==='winner'){
     const a=rankFor(s).arr.filter(x=>x.mp&&!x.out),w=a[0]||{pts:0,avg:0},wdate=fmtDate(sDay(s),{weekday:'long',day:'numeric',month:'long'});
     const kt=isT(s)?'بطل '+(s.name||'البطولة'):'بطل الجلسة · '+fmtDate(sDay(s),{day:'numeric',month:'long'}),rest=[[2,a[1]],[3,a[2]]].filter(x=>x[1]).map(([k,v])=>[k,ename(s,v)]);
-    if(glass){const b=glBox(fmt),xr=b.x+b.w-52,w0=b.w-104,q=story?1.14:1,Y=v=>b.y+v*q+(rest.length?0:36);
-      T(kt,xr,Y(76),{z:Math.round(36*q),w:700,col:LIME,max:w0});T(a[0]?ename(s,a[0]):'—',xr,Y(212),{z:Math.round(124*q),w:700,max:w0,min:44});
+    if(glass){const{xl,xr,w0,q,Y}=glOpen(rest.length?502:392),r=62*q,cx=xl+r+18*q,cy=Y(136);
+      T(kt,xr,Y(76),{z:Math.round(36*q),w:700,col:LIME,max:w0-2*r-60*q});T(a[0]?ename(s,a[0]):'—',xr,Y(202),{z:Math.round(124*q),w:700,max:w0-2*r-60*q,min:30});
+      dot(cx,cy,r+18*q,'rgba(205,235,75,.2)');dot(cx,cy,r,LIME);T('1',cx,cy+r*.36,{z:Math.round(r*1.05),w:700,col:INK,al:'center'});
       T(`${valOf(s,w)} ${unitOf(s,w)} · ${wdate}`,xr,Y(302),{z:Math.round(36*q),max:w0});
-      if(rest.length){g.fillStyle=sa(.22);g.fillRect(b.x+52,Y(338),w0,2);const bw=(w0-24)/2;rest.forEach(([k,v],i)=>{const x=xr-i*(bw+24),cy=Y(392);dot(x-24,cy,24,SAND);T(String(k),x-24,cy+10,{z:28,w:700,col:INK,al:'center'});T(v,x-64,cy+12,{z:Math.round(34*q),w:700,max:bw-64,min:18})})}
+      if(rest.length){g.fillStyle=sa(.22);g.fillRect(xl,Y(338),w0,2);const bw=(w0-24)/2;rest.forEach(([k,v],i)=>{const x=xr-i*(bw+24),cy=Y(392);dot(x-24,cy,24,SAND);T(String(k),x-24,cy+10,{z:28,w:700,col:INK,al:'center'});T(v,x-64,cy+12,{z:Math.round(34*q),w:700,max:bw-64,min:18})})}
+      T('مبروك للبطل، وشكراً لكل اللاعبين',W/2,Y(rest.length?468:358),{z:Math.round(28*q),col:sa(.85),al:'center',max:w0});
       return await done()}
     kick(kt);
     B.push([story?300:230,y=>{const r=story?140:105,cx=W/2,cy=y+r+10;dot(cx,cy,r+26,'rgba(205,235,75,.15)');dot(cx,cy,r,LIME);T('1',cx,cy+r*.36,{z:r*1.05,w:700,col:INK,al:'center'})}]);
@@ -717,12 +748,21 @@ async function drawPost(type,fmt,o={}){
     B.push([44,y=>T('مبروك للبطل، وشكراً لكل اللاعبين',W/2,y+34,{z:30,col:sa(.65),al:'center'})]);
   }else if(type==='card'){
     const {arr}=rankFor(s),L=arr.filter(x=>x.mp),i=L.findIndex(x=>x.team?x.team.includes(o.pid):x.id===o.pid),ob=L[i]||{pts:0,avg:0,w:0,mp:0},rk=i+1;
-    if(glass){const b=glBox(fmt),xr=b.x+b.w-52,w0=b.w-104,q=story?1.14:1,tc=s.done&&isT(s)?tourCount(s,o.pid):0,bn=I.name||'نقطة',ft=tc>1?`البطولة ${tc} مع ${bn}`:tc===1?`أول بطولة مع ${bn}`:'',Y=v=>b.y+v*q+(ft?0:22);
-      T(sName(s),xr,Y(68),{z:Math.round(34*q),w:700,col:LIME,max:w0});T(nm(s,o.pid),xr,Y(184),{z:Math.round(112*q),w:700,max:w0,min:40});
-      g.fillStyle=sa(.22);g.fillRect(b.x+52,Y(222),w0,2);const cw=(w0-48)/3;
-      [['المركز',ob.out?'انسحب':String(rk),ob.out?'':'من '+L.length,rk<=3&&!ob.out],['النقاط',valOf(s,ob),eqOf(s)?'':'معدل'],['الفوز',String(ob.w),'من '+ob.mp]].forEach(([k,v,u,hl],i)=>{const x=xr-i*(cw+24);
-        T(k,x,Y(272),{z:Math.round(28*q),col:sa(.85)});const vw=T(v,x,Y(354),{z:Math.round(80*q),w:700,col:hl?LIME:SAND,max:cw-(u?84*q:0),min:36});if(u)T(u,x-vw-14,Y(354),{z:Math.round(28*q),col:sa(.85),max:cw-vw-14})});
-      if(ft)T(ft,xr,Y(412),{z:Math.round(28*q),w:700,col:sa(.9),max:w0});
+    const tc=s.done&&isT(s)?(VIEWC?(s._tc||{})[o.pid]||0:tourCount(s,o.pid)):0,MS=[[25,'#D4A84B'],[10,LIME],[5,SAND]].find(x=>x[0]===tc),BN=I.name||'نقطة';
+    const RP=isT(s)&&s.done&&!ob.out&&ob.id?rankPath(s,ob.id):null,chart=RP&&RP.path.filter(v=>v).length>=3;
+    if(glass){/* نفس عناصر البطاقة بدون صورة، مرتبة داخل اللوح: الاسم والوسام، المربعات، خط المركز، السطر الأخير */
+      const ch=story?250:196,foot=chart?382+ch:382,{q,xl,xr,w0,Y}=glOpen(foot+60),mw=MS?118*q:0;
+      T(sName(s),xr,Y(62),{z:Math.round(34*q),w:700,col:LIME,max:w0-mw});T(nm(s,o.pid),xr,Y(168),{z:Math.round(108*q),w:700,max:w0-mw,min:30});
+      if(MS)medal(xl,Y(36),92*q,124*q,MS[1],tc);
+      const tw=(w0-32)/3,th=134*q;
+      [['المركز',ob.out?'—':String(rk),ob.out?'انسحب':'من '+L.length,rk<=3&&!ob.out],['النقاط',valOf(s,ob),eqOf(s)?'':'معدل'],['الفوز',String(ob.w),'من '+ob.mp]].forEach(([k,v,u,hl],i)=>{const x=xr-i*(tw+16),y=Y(230),ink2=hl?'rgba(16,38,59,.8)':sa(.85);
+        g.fillStyle=hl?LIME:sa(.1);rr(x-tw,y,tw,th,24);g.fill();T(k,x-24,y+40*q,{z:Math.round(27*q),w:hl?700:400,col:ink2});
+        const vw=T(v,x-24,y+112*q,{z:Math.round(76*q),w:700,col:hl?INK:SAND,max:tw-48-(u?80*q:0),min:36});if(u)T(u,x-24-vw-14,y+111*q,{z:Math.round(27*q),col:ink2,max:tw-48-vw-14})});
+      if(chart){const y=Y(380),h=(ch-14)*q;g.fillStyle=sa(.1);rr(xl,y,w0,h,24);g.fill();T('مركزك بعد كل جولة',W/2,y+38*q,{z:Math.round(25*q),col:sa(.85),al:'center'});
+        const A={xr:xr-52,xl:xl+52,yt:y+72*q,yb:y+h-52*q,yn:y+h-14*q,l0:xl+24,l1:xr-24,r:[13,8],z:[Math.round(30*q),Math.round(23*q)],lift:22*q,nc:sa(.8)};axis(RP,A);plot(RP,A)}
+      const ty=Y(foot+30),fz=Math.round(26*q),half=(w0-28)/2,ft=MS?`وسام الحضور · ${tc} ${tc>10?'بطولة':'بطولات'} مع ${BN}`:tc===1?`أهلاً في ${BN} · أول بطولة`:tc>1?`البطولة ${tc} مع ${BN}`:'',th1='شكراً على مشاركتك، نشوفك في الجاية';
+      if(ft){T(ft,xr,ty,{z:fz,w:700,col:MS?MS[1]:tc===1?LIME:SAND,max:half,min:18});T(th1,xl,ty,{z:fz,col:sa(.85),al:'left',max:half,min:18})}
+      else T(th1,W/2,ty,{z:fz,col:sa(.85),al:'center',max:w0});
       return await done()}
     if(story)B.push([50,y=>T(sName(s),R,y+40,{z:42,w:700,col:LIME,max:CW,min:28})]);else kick(sName(s));
     if(story){/* الاسم كبير وكامل دايماً: سطر، وإذا طويل سطرين */
@@ -730,14 +770,12 @@ async function drawPost(type,fmt,o={}){
       if(z<130&&ws.length>1){let best=null;for(let j=1;j<ws.length;j++){const l=[ws.slice(0,j).join(' '),ws.slice(j).join(' ')],q=Math.min(...l.map(t=>fit(t,CW,150,40)));if(!best||q>best.q)best={q,l}}if(best.q>z){z=best.q;ls=best.l}}
       B.push([z*1.12*ls.length+z*.12,y=>ls.forEach((t,j)=>T(t,R,y+z*(.95+1.12*j),{z,w:700,max:CW}))])}
     else B.push([116,y=>T(nm(s,o.pid),R,y+96,{z:96,w:700,max:CW,min:40})]);
-    const tc=s.done&&isT(s)?(VIEWC?(s._tc||{})[o.pid]||0:tourCount(s,o.pid)):0,MS=[[25,'#D4A84B'],[10,LIME],[5,SAND]].find(x=>x[0]===tc),BN=I.name||'نقطة';
-    if(MS){const mh=210;B.push([mh,y=>{const col=MS[1],h=mh,w=h*.74,x0=R-w,lw=Math.round(h*.045);g.fillStyle='rgba(255,255,255,.05)';rr(X,y,CW,h,28);g.fill();
-      g.strokeStyle=col;g.lineWidth=lw;rr(x0-22+lw/2,y+16+lw/2,w-lw,h-32-lw,h*.09);g.stroke();g.fillStyle=col;g.fillRect(x0-22+lw/2,y+h/2-lw/2,w-lw,lw);
-      const cr=h*.2;dot(x0-22+w/2,y+h/2,cr+lw*1.6,INK);dot(x0-22+w/2,y+h/2,cr,col);T(String(tc),x0-22+w/2,y+h/2+cr*.4,{z:Math.round(cr*1.1),w:700,col:INK,al:'center'});
+    if(MS){const mh=210;B.push([mh,y=>{const col=MS[1],h=mh,w=h*.74,x0=R-w;g.fillStyle='rgba(255,255,255,.05)';rr(X,y,CW,h,28);g.fill();
+      medal(x0-22,y+16,w,h-32,col,tc);
       const tx=x0-60;T('وسام الحضور',tx,y+h/2-(story?34:28),{z:story?30:26,col:col});T(`${tc} ${tc>10?'بطولة':'بطولات'} مع ${BN}`,tx,y+h/2+(story?36:30),{z:story?56:48,w:700,max:tx-X-28,min:24})}])}
     else if(tc===1)B.push([56,y=>{const t='أهلاً في '+BN+' · أول بطولة',tw=(g.font=F(700,30),g.measureText(t).width)+56;g.strokeStyle=LIME;g.lineWidth=3;rr(R-tw,y,tw,56,28);g.stroke();T(t,R-28,y+38,{z:30,w:700,col:LIME})}]);
     else if(tc>1)B.push([44,y=>T(`البطولة ${tc} مع ${BN}`,R,y+34,{z:story?42:34,w:700,col:sa(.75)})]);
-    const bh=176,bw=(CW-32)/3,RP=isT(s)&&s.done&&!ob.out&&ob.id?rankPath(s,ob.id):null,chart=RP&&RP.path.filter(v=>v).length>=3;
+    const bh=176,bw=(CW-32)/3;
     if(story){const left=top+54,used=B.reduce((t,b)=>t+b[0],0),h=chart?Math.max(290,Math.min(390,bot-40-left-used-(MS?0:44)-6*34-330)):460;
       B.push([h,y=>{const hl=rk<=3&&!ob.out,w1=Math.round(CW*.56),w2=CW-w1-16,x1=R-w1,h2=(h-16)/2,cy=y+h/2,sub=hl?'rgba(16,38,59,.75)':sa(.75);
         g.fillStyle=hl?LIME:sa(.1);rr(x1,y,w1,h,32);g.fill();T('المركز',R-40,y+66,{z:46,w:700,col:sub});
@@ -748,11 +786,9 @@ async function drawPost(type,fmt,o={}){
     else B.push([bh,y=>{big(R-bw,y,bw,bh,'المركز',ob.out?'—':String(rk),ob.out?'انسحب':'من '+L.length,rk<=3&&!ob.out);
       big(R-2*bw-16,y,bw,bh,'النقاط',valOf(s,ob),eqOf(s)?'':'معدل');big(X,y,bw,bh,'الفوز',String(ob.w),'من '+ob.mp)}]);
     if(chart){const h=story?Math.max(270,Math.min(420,bot-40-top-54-B.reduce((t,b)=>t+b[0],0)-(MS?0:44)-6*34)):280;B.push([h,y=>{g.fillStyle=sa(.07);rr(X,y,CW,h,24);g.fill();T('مركزك بعد كل جولة',R-28,y+(story?54:46),{z:story?36:26,col:sa(story?.75:.6)});
-      const P=RP.path,xr=R-64,xl=X+64,yt=y+(story?138:112),yb=y+h-(story?86:74),px=i=>xr-(xr-xl)*i/(P.length-1),py=v=>yt+(yb-yt)*(v-1)/Math.max(1,RP.n-1);
-      g.strokeStyle=sa(.14);g.lineWidth=2;[1,RP.n].forEach(v=>{g.beginPath();g.moveTo(X+28,py(v));g.lineTo(R-28,py(v));g.stroke()});
+      const A={xr:R-64,xl:X+64,yt:y+(story?138:112),yb:y+h-(story?86:74),yn:y+h-24,l0:X+28,l1:R-28,r:story?[17,10]:[13,8],z:story?[46,32]:[32,22],lift:story?28:24,nc:sa(story?.65:.5)};axis(RP,A);
       if(o.chart){const cv=document.createElement('canvas');cv.width=CW;cv.height=h;cv.getContext('2d').drawImage(c,X,y,CW,h,0,0,CW,h);o.chart({cover:cv,x:X,y,w:CW,h,W,H,from:30/CW,to:1-30/CW})}
-      g.strokeStyle=LIME;g.lineWidth=6;g.lineJoin=g.lineCap='round';g.beginPath();let on=false;P.forEach((v,i)=>{if(!v)return;on?g.lineTo(px(i),py(v)):g.moveTo(px(i),py(v));on=true});g.stroke();
-      const f=P.findIndex(v=>v),z=P.length-1;P.forEach((v,i)=>{T(String(i+1),px(i),y+h-24,{z:story?32:22,col:sa(story?.65:.5),al:'center'});if(!v)return;const e=i===f||i===z;dot(px(i),py(v),e?(story?17:13):(story?10:8),LIME);if(e)T(String(v),px(i),py(v)-(story?28:24),{z:story?46:32,w:700,al:'center'})})}])}
+      plot(RP,A)}])}
     if(!story||!MS)B.push([44,y=>T('شكراً على مشاركتك، نشوفك في الجاية',W/2,y+34,{z:story?38:30,col:sa(story?.75:.65),al:'center',max:CW})]);
   }else if(type==='nums'){
     const {arr}=standings(s),L=arr.filter(x=>x.mp),w=L.filter(x=>!x.out)[0],M=closeMatches(s),ptsAll=M.reduce((a,x)=>a+x.sc[0]+x.sc[1],0);
@@ -830,7 +866,7 @@ function ppCtl(){const el=$('#ppctl');if(!el)return;const t=orgPage,P=PP||(PP=pp
   else if(t==='winner')h+=photoBtns()+`<p class="foot">الاسم والنقاط والمراكز من نتايج ${isT(s)?'البطولة':'الجلسة'}. الصورة اختيارية.</p>`;
   else if(t==='photo')h+=photoBtns()+`<p class="foot">${isT(s)?'اسم البطولة':'نوع الجلسة'} والتاريخ وعدد اللاعبين يتحطون تلقائياً.</p>`;
   else if(t==='card'){const L=cardIds(s);
-    h+=`<div class="ppl" style="margin:14px 4px 8px">اختر اللاعب</div><div class="pchips">${L.map(id=>`<button data-ppp="${esc(id)}" aria-pressed="${ppPid===id}">${esc(nm(s,id))}</button>`).join('')}</div>`+photoBtns()+`<p class="foot">الصورة اختيارية، ولكل لاعب صورته. أرسل لكل لاعب بطاقته، وخله ينشرها في ستوريه.</p>`}
+    h+=`<div class="ppl" style="margin:14px 4px 8px">اختر اللاعب</div><div class="pchips">${L.map(id=>`<button data-ppp="${esc(id)}" aria-pressed="${ppPid===id}">${esc(nm(s,id))}</button>`).join('')}</div>`+photoBtns()+`<div style="margin-top:12px"><button class="btn sec" id="pplog">البطاقة مع سجل المباريات</button></div><p class="foot">الصورة اختيارية، ولكل لاعب صورته. أرسل لكل لاعب بطاقته، وخله ينشرها في ستوريه.</p>`}
   el.innerHTML=h;const pc=$('#phct');if(pc)pc.innerHTML=(pic?`<div class="phz"><button data-phz="-1" aria-label="تصغير الصورة">−</button><button data-phz="1" aria-label="تكبير الصورة">+</button><button data-phz="0">${phAdj(pic,t,ppF).k<.99?'عبّي الإطار':'الصورة كاملة'}</button></div><p class="foot" style="text-align:center">حرّك الصورة بإصبعك، وكبّرها بإصبعين.</p>`:'')}
 let ppSeq=0,ppReady=null,ppOv=null,phTm=null;
 const ppDraw=()=>{clearTimeout(phTm);phTm=null;return ppReady=ppDraw0()};
@@ -844,7 +880,7 @@ function phStage(){const st=$('#ppst'),O=ppOv;if(!st||!O)return;let c=$('#ppcv')
   if(!c){st.innerHTML='<div class="phw noswipe"><canvas id="ppcv" role="img" aria-label="معاينة الصورة"></canvas><div class="phit"></div></div>';c=$('#ppcv')}
   const h=O.c.height*2/3;if(c.width!==720||c.height!==h){c.width=720;c.height=h}
   st.querySelector('.phit').style.height=phBox(O.t,O.f).h/O.c.height*100+'%';phLive()}
-let phRaf=0;function phLive(){if(phRaf)return;phRaf=requestAnimationFrame(()=>{phRaf=0;const c=$('#ppcv'),O=ppOv;if(!c||!O)return;if(!O.pic.cv){phUse(O.pic).then(phLive,()=>{});return}const g=c.getContext('2d');g.setTransform(2/3,0,0,2/3,0,0);g.fillStyle='#10263B';g.fillRect(0,0,1080,O.c.height);phPaint(g,O.pic,phBox(O.t,O.f),phAdj(O.pic,O.t,O.f));if(glassT(O.t))glPaint(g,O.f);g.drawImage(O.c,0,0)})}
+let phRaf=0;function phLive(){if(phRaf)return;phRaf=requestAnimationFrame(()=>{phRaf=0;const c=$('#ppcv'),O=ppOv;if(!c||!O)return;if(!O.pic.cv){phUse(O.pic).then(phLive,()=>{});return}const g=c.getContext('2d');g.setTransform(2/3,0,0,2/3,0,0);g.fillStyle='#10263B';g.fillRect(0,0,1080,O.c.height);phPaint(g,O.pic,phBox(O.t,O.f),phAdj(O.pic,O.t,O.f));if(O.c.gb)glPaint(g,O.c.gb);g.drawImage(O.c,0,0)})}
 /* m0 → m1: نقطة الإصبع قبل وبعد، r: نسبة التكبير */
 function phMove(m0,m1,r){const O=ppOv;if(!O)return;const b=phBox(O.t,O.f),a=phAdj(O.pic,O.t,O.f),f=phFit(O.pic,b,a),k=Math.min(5,Math.max(f.min,f.k*r)),q=k/f.k,dw=f.dw*q,dh=f.dh*q;
   const n={k,u:(b.w/2-(m1.x-(m0.x-f.x)*q))/dw,v:(b.h/2-(m1.y-(m0.y-f.y)*q))/dh},e=phFit(O.pic,b,n);O.pic.adj[O.f]={k,u:(b.w/2-e.x)/dw,v:(b.h/2-e.y)/dh};phLive()}
@@ -942,7 +978,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.gsel){galOff.has(d.gsel)?galOff.delete(d.gsel):galOff.add(d.gsel);b.setAttribute('aria-pressed',!galOff.has(d.gsel));galBar();return}
   if(b.id==='galall'){const s=postTour(),all=galSel(s).length;galOff=new Set(all?galItems(s).map(x=>x.id):[]);document.querySelectorAll('[data-gsel]').forEach(z=>z.setAttribute('aria-pressed',!all));galBar();return}
   if(b.id==='galshare'){const s=postTour(),L=galSel(s).map(x=>galRdy(s,x));if(L.length&&L.every(Boolean))shareBlob(L.map(c=>c.blob),'nuqta.png');return}
-  if(d.phz){const O=ppOv;if(!O)return;const B=phBox(O.t,O.f),m={x:B.w/2,y:B.h/2},z=+d.phz;if(z)phMove(m,m,z>0?1.2:1/1.2);else{const a=phAdj(O.pic,O.t,O.f);if(a.k<.99){delete O.pic.adj[O.f]}else{const F=phFit(O.pic,B,{k:0,u:.5,v:.5}),top=glassT(O.t)?Math.max(0,(glBox(O.f).y-F.dh)/2):(B.h-F.dh)/2;O.pic.adj[O.f]={k:0,u:.5,v:(B.h/2-top)/F.dh}}phMove(m,m,1)}phDone();return}
+  if(d.phz){const O=ppOv;if(!O)return;const B=phBox(O.t,O.f),m={x:B.w/2,y:B.h/2},z=+d.phz;if(z)phMove(m,m,z>0?1.2:1/1.2);else{const a=phAdj(O.pic,O.t,O.f);if(a.k<.99){delete O.pic.adj[O.f]}else{const F=phFit(O.pic,B,{k:0,u:.5,v:.5}),top=O.c.gb?Math.max(0,(O.c.gb.y-F.dh)/2):(B.h-F.dh)/2;O.pic.adj[O.f]={k:0,u:.5,v:(B.h/2-top)/F.dh}}phMove(m,m,1)}phDone();return}
   if(d.ppadd){ppAddSheet(d.ppadd);return}
   if(d.ppdel!=null){const P=PP||(PP=ppLoad()),k=ppAddK;if(P.cx&&P.cx[k])P.cx[k]=P.cx[k].filter(v=>v!==d.ppdel);ppSave();ppAddSheet(k);ppCtl();return}
   if(d.ppc){PP=PP||ppLoad();const k=d.ppc;PP[k]=k==='tdur'?+d.v:d.v;if(k==='tstart'||k==='tdur')PP.time=ppTime(PP.tstart||'6:00',+PP.tdur||90);if(k==='players'&&(parseInt(PP.left)||0)>+d.v)PP.left=d.v;ppSave();ppCtl();ppRedraw();return}
@@ -951,6 +987,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.ppp){ppPid=d.ppp;ppCtl();ppDraw();return}
   if(b.id==='ppshare'){if(ppT==='photo'&&!phOf('photo',postTour())){toast('اختر الصورة أول');return}if(phTm)ppDraw();await ppReady;shareBlob(ppBlob,`nuqta-${ppT}-${ppF}.png`);return}
   if(b.id==='ppnophoto'){delete PH[phKey(orgPage,postTour(),ppPid)];ppCtl();ppDraw();return}
+  if(b.id==='pplog'){const s=postTour(),pid=ppPid,f=ppF,photo=phOf('card',s,pid);if(s)imgSheet('بطاقة وسجل '+nm(s,pid),async()=>[await drawPost('card',f,{s,pid,photo}),await drawPost('plog',f,{s,pid})],'nuqta-card.png');return}
   if(b.id==='imgshare'){shareBlob(imgSheet.blob,imgSheet.fname);return}
   if(b.id==='imgback'){if(imgSheet.back==='menu')menuSheet();else msgSheet();return}
   if(b.id==='fsall'){const s=active();if(s)imgSheet('الجدول كامل',()=>fsBlobs(s),'nuqta-schedule.png','menu');return}
@@ -1603,7 +1640,7 @@ function rMe(){const v=$('#v-me'),s=active()||sessions[0];if(!s){v.innerHTML=syG
   const X=s.schedule.map((r,i)=>meRound(s,i,me)),n=s.schedule.length,c=curRound(s),ord=c<0?[]:Array.from({length:n},(_,k)=>(c+k)%n).filter(i=>!roundDone(s,i));
   const ob=me.id&&rankFor(s).arr.find(o=>o.team?o.team.includes(me.id):o.id===me.id),hasCard=s.done&&ob&&ob.mp&&!ob.out;
   const who=`<div class="mewho"><b>${esc(me.n)}</b><button class="lnk" id="mechg">تغيير الاسم</button></div>`;
-  const cardH=hasCard?`<div class="sh"><span>بطاقتي</span></div><div class="ppv">${LDB}<img class="shimg" id="mecard" alt="بطاقة ${esc(me.n)}"></div><div style="margin-top:12px"><button class="btn pri" id="meshare">شارك بطاقتك في ستوريك</button></div>`:'';
+  const cardH=hasCard?`<div class="sh"><span>بطاقتي</span></div><div class="ppv">${LDB}<img class="shimg" id="mecard" alt="بطاقة ${esc(me.n)}"></div><div style="margin-top:12px"><button class="btn pri" id="meshare">شارك بطاقتك في ستوريك</button><button class="btn sec" id="melog">سجل مبارياتك صورة</button></div>`:'';
   v.innerHTML=who+(s.done?`<div class="mecd"><div class="mek">${esc(sName(s))}</div><div class="meh">خلصت ${meGame(s)}، شكراً على مشاركتك</div></div>`:syBar()+meHero(s,me,X,ord))+meRank(s,me)+cardH+meSched(s,me,X);
   if(hasCard)meDraw(s,me)}
 /* البطاقة تنرسم مرة وحدة لكل نتيجة، والرسم الجاي للصفحة ياخذها جاهزة */
@@ -1615,6 +1652,7 @@ async function meDraw(s,me){const key=JSON.stringify([s.id,me.id,me.n,s.scores,s
 if(VIEWC)document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,s=active()||sessions[0];
   if(d.me&&s)meSet({c:VIEWC,id:d.me,n:nm(s,d.me)});else if(d.mesub)meSet({c:VIEWC,n:d.mesub});
   else if(b.id==='mewatch'){meSet({watch:1});tab='play'}else if(b.id==='mechg')meSet(null);
+  else if(b.id==='melog'){const me=s&&meNow(s);if(me&&me.id)imgSheet('سجل مبارياتك',()=>drawPost('plog','story',{s,pid:me.id}),'nuqta-matches.png');return}
   else if(b.id==='meshare'){if(meCard.blob)shareBlob(meCard.blob,'nuqta-card.png');else toast('البطاقة تتجهز، جرّب بعد ثانية');return}else return;
   render();window.scrollTo(0,0)});
 function syStart(){const s=active();if(!s)return;const c=String(Math.floor(1e5+Math.random()*9e5));SY={code:c,sid:s.id,seen:{},adopted:{},ack:{}};sySave();syNet.ok=null;sySheet();render();syTick()}
