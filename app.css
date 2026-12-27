@@ -187,15 +187,26 @@ a.rw{color:var(--tint);text-decoration:none;font-weight:700}
 .ppv.multi{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;justify-content:flex-start}.ppv.multi .shimg{flex:0 0 auto;max-height:50vh;max-width:80%;scroll-snap-align:center}
 /* تحريك صورة الفائز والجماعية وتكبيرها */
 .phw{position:relative;line-height:0}.phw canvas{display:block;width:auto;max-width:100%;max-height:50vh;border-radius:8px}
-.phit{position:absolute;inset:0 0 auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.phit:active{cursor:grabbing}
+.phit{position:absolute;inset:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.phit.live{touch-action:none;cursor:grab}.phit.live:active{cursor:grabbing}
 .phz{display:flex;gap:8px;margin-top:12px}.phz button{flex:0 0 56px;min-height:44px;border-radius:12px;background:var(--fill);color:var(--tint);font-weight:700;font-size:22px}.phz button:last-child{flex:1;font-size:16px}
+/* الكتابة اللي تتعدل فوق المعاينة */
+.txb{position:absolute;padding:0;border:1px dashed rgba(255,255,255,.5);border-radius:6px;background:none;cursor:text;min-height:0}
+.txe{position:absolute;inset-inline:6px;height:48px;z-index:2;border:2px solid var(--acc);border-radius:12px;background:#10263B;color:#fff;font-size:18px;font-weight:700;line-height:1.3;padding:0 12px;outline:none;-webkit-user-select:auto;user-select:auto}
+.txe::placeholder{color:rgba(255,255,255,.6);font-weight:400}
+/* صور البطولة المرفوعة */
+.phs{display:flex;gap:8px;overflow-x:auto;padding:4px 2px;margin-top:10px;scrollbar-width:none}.phs::-webkit-scrollbar{display:none}
+.pht{position:relative;flex:0 0 68px;height:68px;padding:0;border-radius:12px;overflow:hidden;background:var(--fill)}.pht img{width:100%;height:100%;object-fit:cover;display:block}
+.pht[aria-pressed=true]{box-shadow:0 0 0 3px var(--acc)}
+.pht i{position:absolute;bottom:4px;left:4px;width:20px;height:20px;border-radius:50%;background:var(--acc);color:var(--on-acc);font-style:normal;font-size:12px;font-weight:700;line-height:20px;text-align:center}
+.padd,.pnone{display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--tint);font-size:13px;font-weight:700;line-height:1.3;text-align:center}.padd{cursor:pointer;background:none;border:1.5px dashed var(--muted)}.padd b{font-size:24px;line-height:1}.padd input{position:absolute;opacity:0;width:1px;height:1px}
+.phn{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px}
 /* كل صور البطولة في صفحة وحدة */
 .gal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;margin-top:12px}
 @media (min-width:760px){.gal{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .gt{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
-.gti{position:relative;display:block;width:100%;padding:0;border-radius:10px;overflow:hidden;background:var(--fill);aspect-ratio:9/16}.gti.post{aspect-ratio:4/5}
+.gti{position:relative;display:block;width:100%;padding:0;border-radius:10px;overflow:hidden;background:var(--fill);aspect-ratio:9/16}.gti.post{aspect-ratio:4/5}.gti.square{aspect-ratio:1}
 .gti canvas{display:block;width:100%;height:100%}
-.gti[aria-pressed=true]{box-shadow:0 0 0 3px var(--acc)}.gti[aria-pressed=false] .gth{opacity:.55}
+.gti[aria-pressed=true]{box-shadow:0 0 0 3px var(--acc)}
 .gth{display:block;height:100%}
 .gck{position:absolute;top:6px;left:6px;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:15px;font-weight:700;color:transparent;border:2px solid #fff;background:rgba(0,0,0,.3)}
 .gti[aria-pressed=true] .gck{background:var(--acc);color:var(--on-acc)}
