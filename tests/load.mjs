@@ -16,9 +16,9 @@ function grab(name) {
   throw new Error(`ما اكتمل تعريف «${name}»`);
 }
 
-const NAMES = ['total', 'act', 'gcd', 'defaultRounds', 'fmtOf', 'subOf', 'isT', 'standings', 'prizeN', 'decOf', 'tieKey',
+const NAMES = ['total', 'act', 'gcd', 'defaultRounds', 'fmtOf', 'subOf', 'subPts', 'isT', 'standings', 'prizeN', 'decOf', 'tieKey',
   'tourSort', 'openTie', 'h2h', 'tkey', 'teamStandings', 'roundDone', 'genFixed', 'restCounts', 'mexNext',
-  'nm', 'sName', 'cntW', 'W_PT', 'mexLeft', 'plRounds', 'pmIds', 'pmText'];
+  'nm', 'sName', 'cntW', 'W_PT', 'mexLeft', 'plRounds', 'pmIds', 'pmText', 'TPL0'];
 
 // sched.js سكربت متصفح يصدّر بـ module لو وُجد
 const sandbox = { module: { exports: {} } };

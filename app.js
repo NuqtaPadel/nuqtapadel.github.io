@@ -66,7 +66,7 @@ document.addEventListener('focusout',()=>setTimeout(()=>{if(pendingRender&&!(doc
 const active=()=>sessions.find(s=>!s.done);
 const nm=(s,id)=>(s&&s.names&&s.names[id])||(roster.find(p=>p.id===id)||{}).name||'؟';
 const team=(s,t)=>t.map(id=>esc(nm(s,id))).join(' + ');
-const teamR=(s,t,ri)=>t.map(id=>{const sb=subOf(s,ri,id);return sb?esc(sb.n)+' (بدل '+esc(nm(s,id))+')':esc(nm(s,id))}).join(' + ');
+const teamR=(s,t,ri,n)=>t.map(id=>{const sb=subOf(s,ri,id),v=sb?subGot(sb,n):null;return sb?esc(sb.n)+' (بدل '+esc(nm(s,id))+(v!=null?'، له '+v:'')+')':esc(nm(s,id))}).join(' + ');
 const total=s=>s.total||s.schedule.length;
 const act=s=>s.active||s.players;
 const gcd=(a,b)=>b?gcd(b,a%b):a;
@@ -74,6 +74,9 @@ function defaultRounds(n,c){if(n%4===0&&c===n/4)return n-1;const r0=n/gcd(n,4*c)
 const fmtOf=x=>({mode:x.mode||'rot',count:x.count||'pts',points:x.points||12,games:x.games||4,fmt:x.fmt==='mex'?'mex':'am',bal:!!x.bal});
 const isT=s=>s&&s.kind==='tour';
 const subOf=(s,ri,id)=>s.subs&&s.subs[ri]&&s.subs[ri][id];
+/* قانون التأخير: صاحب المكان ياخذ نص نقاط بديله، والكسر لتحت، وبحد أعلى 7. h ينكتب مع البديل الجديد، والبطولات القديمة بدونه تبقى نقاطها كاملة */
+const subPts=(sb,n)=>sb.h?Math.min(7,Math.floor(n/2)):n;
+const subGot=(sb,n)=>sb.h&&!sb.w&&n!=null&&n!==''?subPts(sb,+n):null;
 const tRoundMin=p=>p*.45+1.5;
 const clock=(s,ri)=>{if(!s.tstart)return '';const [h,m]=s.tstart.split(':').map(Number);const t=h*60+m+4+Math.round(ri*(s.roundLen||14));const H=Math.floor(t/60)%24;return ((H%12)||12)+':'+String(t%60).padStart(2,'0')};
 const target=f=>f.count==='pts'?f.points:f.count==='games'?f.games:6;
@@ -91,7 +94,7 @@ function standings(s){
   const st={};s.players.forEach(id=>st[id]=mk(id));
   s.schedule.forEach((r,ri)=>r.m.forEach((m,mi)=>{const sc=s.scores[ri+'_'+mi];if(!sc)return;
     [[0,1],[1,0]].forEach(([a,b])=>m[a].forEach(id=>{const o=st[id]||(st[id]=mk(id));const sb=subOf(s,ri,id);
-      if(sb){o.mp++;o.ab++;if(sb.w){o.out=1;return}if(s.absent!=null){o.pts+=s.absent;return}o.pts+=sc[a];o.diff+=sc[a]-sc[b];sc[a]>sc[b]?o.w++:sc[a]<sc[b]?o.l++:o.d++;return}
+      if(sb){o.mp++;o.ab++;if(sb.w){o.out=1;return}if(s.absent!=null){o.pts+=s.absent;return}o.pts+=subPts(sb,sc[a]);o.diff+=sc[a]-sc[b];sc[a]>sc[b]?o.w++:sc[a]<sc[b]?o.l++:o.d++;return}
       o.pts+=sc[a];o.sh+=(sc[a]+sc[b])?sc[a]/(sc[a]+sc[b]):.5;o.smp++;o.mp++;o.diff+=sc[a]-sc[b];sc[a]>sc[b]?o.w++:sc[a]<sc[b]?o.l++:o.d++}))}));
   const arr=Object.values(st);const eq=new Set(arr.filter(o=>o.mp||act(s).includes(o.id)).map(o=>o.mp)).size<=1;
   arr.forEach(o=>o.avg=o.mp?o.pts/o.mp:0);
@@ -282,7 +285,7 @@ function rTour(){
   ${est>cfg.booking?'<p class="foot warn">الجولات أكثر من وقت الحجز. نقّص الجولات أو النقاط.</p>':''}
   ${pl.eq&&rest?`<p class="foot">كل لاعب يلعب ${pl.lo} مباريات ويرتاح ${R-pl.lo===1?'جولة وحدة':R-pl.lo===2?'جولتين':(R-pl.lo)+' جولات'}، والراحة تتوزع بالتساوي.</p>`:''}
   ${!pl.eq?`<p class="foot">بهذا العدد من الجولات ما يتساوى عدد المباريات، والترتيب يصير بالمعدل.${r0<=30?` للتساوي خلّ الجولات من مضاعفات ${r0}.`:''}</p>`:''}
-  <p class="foot">الجدول يتقفل بعد التوليد. إذا غاب أحد، تدبرون بديل يلعب مكانه ونتيجته تنحسب للاعب الأصلي.</p>`
+  <p class="foot">الجدول يتقفل بعد التوليد. إذا غاب أحد، تدبرون بديل يلعب مكانه، واللاعب الأصلي ياخذ نص نقاط البديل وبحد أعلى 7.</p>`
   :`<p class="foot">${n?'اختر 4 لاعبين على الأقل.':'اضغط على أسماء اللاعبين المسجلين.'}</p>`}
   <div style="margin-top:22px"><button class="btn pri" id="go" ${ok?'':'disabled'}>ولّد جدول البطولة</button></div>`;
   cfg._c=c;cfg._R=R;
@@ -323,9 +326,9 @@ function scoreBtns(s,ri,mi,ti){const k=ri+'_'+mi,sc=drafts[k]||s.scores[k],v=sc&
 const LDB='<i class="ldb" aria-hidden="true"></i>'; // كورة الانتظار
 const wnS=(s,ri,mi,ti)=>{const x=drafts[ri+'_'+mi]||s.scores[ri+'_'+mi];return x&&x[0]!=null&&x[1]!=null&&x[0]!==''&&x[1]!==''&&+x[ti]>+x[1-ti]?' wn':''};
 const rkey=o=>esc(o.team?tkey(o.team):o.id);
-const side=(s,t,ri)=>t.map(id=>{const sb=subOf(s,ri,id);return sb?`<span class="sbn">${esc(sb.n)}<i class="stx">بدل ${esc(nm(s,id))}</i></span>`:`<span>${esc(nm(s,id))}</span>`}).join('');
-function matchHTML(s,ri){const r=s.schedule[ri];return r.m.map((m,mi)=>`<div class="mt"><div class="ct">ملعب ${mi+1}</div>
-  <div class="duel"><div class="side${wnS(s,ri,mi,0)}"><div class="nmz">${side(s,m[0],ri)}</div>${scoreBtns(s,ri,mi,0)}</div><div class="vsx">ضد</div><div class="side${wnS(s,ri,mi,1)}"><div class="nmz">${side(s,m[1],ri)}</div>${scoreBtns(s,ri,mi,1)}</div></div>${inStrip(s,ri,mi)}</div>`).join('')+(r.rest.length?`<div class="rest">راحة: ${r.rest.map(id=>esc(nm(s,id))).join('، ')}</div>`:'')}
+const side=(s,t,ri,n)=>t.map(id=>{const sb=subOf(s,ri,id),v=sb?subGot(sb,n):null;return sb?`<span class="sbn">${esc(sb.n)}<i class="stx">بدل ${esc(nm(s,id))}${v!=null?' · له '+v:''}</i></span>`:`<span>${esc(nm(s,id))}</span>`}).join('');
+function matchHTML(s,ri){const r=s.schedule[ri],pt=(mi,ti)=>{const x=drafts[ri+'_'+mi]||s.scores[ri+'_'+mi];return x?x[ti]:null};return r.m.map((m,mi)=>`<div class="mt"><div class="ct">ملعب ${mi+1}</div>
+  <div class="duel"><div class="side${wnS(s,ri,mi,0)}"><div class="nmz">${side(s,m[0],ri,pt(mi,0))}</div>${scoreBtns(s,ri,mi,0)}</div><div class="vsx">ضد</div><div class="side${wnS(s,ri,mi,1)}"><div class="nmz">${side(s,m[1],ri,pt(mi,1))}</div>${scoreBtns(s,ri,mi,1)}</div></div>${inStrip(s,ri,mi)}</div>`).join('')+(r.rest.length?`<div class="rest">راحة: ${r.rest.map(id=>esc(nm(s,id))).join('، ')}</div>`:'')}
 /* ترتيب مختصر تحت تقدم الجولة: الآيباد والماك بس (app.css يخفيه بالجوال) */
 function sideRank(s){const {arr,eq}=rankFor(s),any=arr.some(o=>o.mp);
   return `<div class="sh srank"><span>الترتيب</span>${any?`<span>${arr[0].team?'فوز':eq?unitW(fmtOf(s),2):'معدل'}</span>`:''}</div><div class="grp srank rkl">${any?arr.map((o,i)=>`<div class="rw" data-k="${rkey(o)}"><span class="rk ${i<2&&o.mp?'k'+(i+1):''}">${i+1}</span><span class="gr">${enb(s,o)}</span><b class="big" data-n>${o.team?o.w:eq?o.pts:o.avg.toFixed(1)}</b></div>`).join(''):'<div class="pend">يطلع بعد ما تحفظ أول جولة.</div>'}</div>`}
@@ -415,7 +418,7 @@ function rHist(){
     $('#v-hist').innerHTML=`<button class="back" data-hback="1">‹ السجل</button>
     <div class="sh"><span>${isT(s)?esc(s.name||'بطولة')+' · ':''}${fmtDate(sDay(s),{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${s.players.length} لاعبين · ${esc(fmtLabel(s))}</span></div>
     ${podium(s,arr,eq)}${whyFirst(s)}<div style="height:10px"></div>${tableRows(s,arr,eq)}${clkHTML(s)}
-    <div class="sh"><span>نتائج الجولات</span></div><div class="grp">${s.schedule.map((r,ri)=>r.m.map((m,mi)=>{const sc=s.scores[ri+'_'+mi];return sc?`<div class="rw"><span class="sm" style="width:2.2em">ج${ri+1}</span><span class="gr" style="font-size:15px">${teamR(s,m[0],ri)} <b>${sc[0]}–${sc[1]}</b> ${teamR(s,m[1],ri)}</span></div>`:''}).join('')).join('')}</div>
+    <div class="sh"><span>نتائج الجولات</span></div><div class="grp">${s.schedule.map((r,ri)=>r.m.map((m,mi)=>{const sc=s.scores[ri+'_'+mi];return sc?`<div class="rw"><span class="sm" style="width:2.2em">ج${ri+1}</span><span class="gr" style="font-size:15px">${teamR(s,m[0],ri,sc[0])} <b>${sc[0]}–${sc[1]}</b> ${teamR(s,m[1],ri,sc[1])}</span></div>`:''}).join('')).join('')}</div>
     <div style="margin-top:20px"><button class="btn sec" data-tposts="${esc(s.id)}">${isT(s)?'صور البطولة':'صور الجلسة'}</button><button class="btn sec" data-sharei="${esc(s.id)}">مشاركة الترتيب</button><button class="btn dng" data-rm="${esc(s.id)}">حذف الجلسة</button></div>`;return}histOpen=null}
   const hasT=done.some(isT);if(!hasT)histKind='friendly';
   const list=done.filter(x=>histKind==='tour'?isT(x):!isT(x));
@@ -748,7 +751,7 @@ async function drawPost(type,fmt,o={}){
       const[a,b]=x.sc,win=a>b,ink=win?INK:SAND,mw=xr-(X+sw+28);g.fillStyle=win?LIME:sa(.1);rr(X+8,y+8,sw,h-16,14);g.fill();
       const sx=X+8+sw/2,zs=Math.round(h*.46);T(String(a),sx+16,y+h*.53,{z:zs,w:700,col:ink,al:'left',dir:'ltr'});T('–',sx,y+h*.51,{z:Math.round(zs*.8),col:ink,al:'center'});T(String(b),sx-16,y+h*.53,{z:zs,w:700,col:win?'rgba(16,38,59,.7)':sa(.7),al:'right',dir:'ltr'});
       T(win?'فوز':a<b?'خسارة':'تعادل',sx,y+h*.82,{z:Math.round(h*.25),w:700,col:win?'rgba(16,38,59,.8)':sa(.8),al:'center'});
-      T((x.mate.length?'معك '+x.mate.join(' و'):'لعبت')+(x.sb?' · بديلك '+x.sb.n:''),xr,y+h*.44,{z:f1,w:700,max:mw,min:16});T('ضد '+x.op.join(' و'),xr,y+h*.44+f1*1.12,{z:f2,col:sa(.75),max:mw,min:14});y+=rh});
+      T((x.mate.length?'معك '+x.mate.join(' و'):'لعبت')+(x.sb?' · بديلك '+x.sb.n+(subGot(x.sb,a)!=null?' · لك '+subGot(x.sb,a):''):''),xr,y+h*.44,{z:f1,w:700,max:mw,min:16});T('ضد '+x.op.join(' و'),xr,y+h*.44+f1*1.12,{z:f2,col:sa(.75),max:mw,min:14});y+=rh});
     y=Math.min(y+10,bot-60-th);const tw=(CW-32)/3;
     [['المركز',ob.out?'—':String(i+1),ob.out?'انسحب':'من '+L.length,i<3&&i>=0&&!ob.out],[fmtOf(s).count==='pts'?'النقاط':'الأشواط',eq?String(ob.pts):ob.avg.toFixed(1),eq?'':'معدل'],['الفوز',String(ob.w),'من '+ob.mp]].forEach(([k,v,u,hl],j)=>{const x=R-j*(tw+16),c2=hl?'rgba(16,38,59,.75)':sa(.7);
       g.fillStyle=hl?LIME:sa(.08);rr(x-tw,y,tw,th,24);g.fill();T(k,x-26,y+44,{z:28,col:c2});const vw=T(v,x-26,y+th-26,{z:78,w:700,col:hl?INK:SAND,max:tw-140,min:36});if(u)T(u,x-26-vw-14,y+th-28,{z:28,col:c2,max:tw-52-vw-14})});
@@ -1183,14 +1186,14 @@ const waLink=(ph,t)=>`https://wa.me/${waNum(ph)}${t?'?text='+encodeURIComponent(
 /* message templates */
 const TPL0={invite:'🎾 {العنوان}\n📅 {اليوم}\n⏰ {الوقت}\n📍 {المكان}\n\n👥 {العدد} لاعبين فقط · مستوى {المستوى}\n💰 الرسوم {الرسوم}\n🏆 جائزة الأول {الجائزة}\n\nللتسجيل واتساب: {رقم_التسجيل}\nالأولوية لأول من يسجل ويدفع.',
   pay:'هلا {الاسم} 👋\nمقعدك محجوز في {العنوان}، {اليوم} ({الوقت}) في {المكان}.\n\nالرسوم {الرسوم}، حوّلها على STC Pay أو برق على الرقم {رقم_الدفع} خلال 24 ساعة، وأرسل صورة التحويل هنا.\nإذا ما وصل التحويل خلال 24 ساعة، يروح المقعد للي في الانتظار.\n\nحياك الله 🎾',
-  rules:'قوانين {العنوان} 🎾\n\n• النظام {النظام}، وكل جولة تلعب مع شريك جديد.\n• الترتيب بمجموع النقاط، وإذا تعادلوا بالانتصارات ثم المواجهة المباشرة، وإذا ظل التعادل على مركز له جايزة تنلعب نقطة حاسمة.\n• التسجيل يتأكد بالدفع، والأولوية لأول من يدفع.\n• إذا ما تقدر تحضر، تقدر تعطي مقعدك لأحد من قائمة الانتظار لين {آخر_موعد}. بعدها نعتذر ما نقدر نرجع الرسوم لأن الملاعب تنحجز على عددكم.\n• إذا تأجلت البطولة (طقس أو عدد ناقص) ترجع الرسوم كاملة.\n• إذا غاب أحد في جولة، يلعب بديل مكانه.\n\nنشوفك في الملعب 👋',
+  rules:'قوانين {العنوان} 🎾\n\n*التسجيل*\n• الأولوية لمن يسجّل أول، والمكان يتأكد بعد الدفع. الرسوم {الرسوم}.\n• المستوى المطلوب {المستوى}.\n• ما تقدر تحضر؟ بلّغنا قبل {آخر_موعد}، وإذا فيه أحد بالاحتياط ننقل له مكانك ونرجّع لك المبلغ. وإذا ما فيه أحد، نعتذر عن إرجاع المبلغ.\n• إذا تأجلت البطولة أو ما صار لك مكان، يرجع لك المبلغ كامل.\n\n*اللعب*\n• التسجيل فردي، وشريكك يتغير كل جولة.\n• كل مباراة 16 نقطة، وكل لاعب ياخذ نقاط فريقه. مثال: 10–6، كل فائز ياخذ 10 وكل خصم ياخذ 6.\n• إذا اختلفتوا على نقطة، تنعاد.\n\n*التأخير*\n• إذا بدت الجولة وما وصلت، يلعب بديل مكانك.\n• تاخذ نص نقاط البديل، والكسر ينزل لتحت، والحد الأعلى 7. شريكك والخصوم ياخذون نقاطهم كاملة. مثال: 14–2 لفريقك، تاخذ 7 وشريكك 14 وكل خصم 2.\n\n*الترتيب*\n• الفائز صاحب أعلى نقاط. عند التعادل: عدد الانتصارات، ثم المواجهات بين المتعادلين، ثم نقطة حاسمة.\n\nنشوفك في الملعب 👋',
   level:'هلا {الاسم} 👋\nحياك في {العنوان}. البطولة لمستوى {المستوى}، يعني تقريباً تلعب 25 مرة أو أكثر بالسنة.\nإذا هذا مستواك رد علي بـ«تمام» وأحجز لك، وإذا مو متأكد قول لي ونشوف.'};
 const TPLN={invite:'الدعوة',pay:'طلب الدفع',rules:'القوانين',level:'تأكيد المستوى'};
 const tpls=()=>Object.assign({},TPL0,grp().tpl||{});
 function fillTpl(t,id){const P=PP||(PP=ppLoad()),I=ident(),d=ppDate(P.date);let dl='';
   if(P.date){const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(P.date);if(m){const x=new Date(+m[1],m[2]-1,+m[3]-3);dl=x.toLocaleDateString('ar-SA-u-nu-latn-ca-gregory',{weekday:'long'})+' 4 العصر'}}
   const v={'الاسم':id?(roster.find(p=>p.id===id)||{}).name||'':'','العنوان':P.title||'البطولة','اليوم':d?`${d.wd} ${d.day} ${d.month}`:'','الوقت':P.time||'','المكان':P.venue||'','الرسوم':P.fee||'','الجائزة':P.prize||'','المستوى':P.level||'','العدد':P.players||'','النظام':P.fmt||'أمريكانو','رقم_الدفع':I.pay||'[رقم الدفع]','رقم_التسجيل':I.wa||'[رقم الواتساب]','آخر_موعد':dl||'قبل البطولة بثلاث أيام'};
-  return t.replace(/\{([^}]+)\}/g,(m,k)=>v[k]!=null?v[k]:m).replace(/هلا  /g,'هلا ').replace(/ +\n/g,'\n')}
+  return t.replace(/\{([^}]+)\}/g,(m,k)=>v[k]!=null?v[k]:m).replace(/هلا  /g,'هلا ').replace(/قبل قبل /g,'قبل ').replace(/ +\n/g,'\n')}
 /* court prices per court by booking minutes */
 function courtPrice(venue,mins){const v=venue||'',t=/داخ/.test(v)&&/رك/.test(v)?[170,220,280]:/رك/.test(v)?[70,100,120]:/ألترا|الترا/.test(v)?[125,150,200]:/G|جي/.test(v)?[60,90,120]:[70,100,120];return mins<=60?t[0]:mins<=90?t[1]:t[2]}
 function moneyOf(s){const P=PP||(PP=ppLoad()),m=s.money||{},reg=s.reg||null,free=reg?reg.filter(e=>e.free&&s.players.includes(e.id)).length:0;
@@ -1329,12 +1332,12 @@ function subSheet(){const s=active(),cur=Math.max(0,curRound(s));subSel=subSel||
   if(!subSel.id){const inR=r.m.flatMap(m=>m.flat());
     openSheet(`<h4>بديل في الجولة ${ri+1}</h4><p>مين غايب أو تأخر؟ الجدول ما يتغير، والبديل يلعب مكانه.</p>
     <div class="chips ngrid">${inR.map(id=>{const sb=subOf(s,ri,id);return `<button class="chip" data-subp="${esc(id)}" style="${sb?'border:2px solid var(--orange)':''}">${esc(nm(s,id))}${sb?`<i class="stx">بداله ${esc(sb.n)}</i>`:''}</button>`}).join('')}</div>
-    <p class="foot" style="text-align:center">نتيجة البديل تنحسب للاعب الأصلي كأنه لعب، والشريك والخصوم ياخذون نقاطهم عادي.</p>
+    <p class="foot" style="text-align:center">المتأخر ياخذ نص نقاط البديل، والكسر ينزل لتحت، وبحد أعلى 7. الشريك والخصوم ياخذون نقاطهم كاملة.</p>
     <div style="margin-top:10px"><button class="btn sec" data-close="1">إلغاء</button></div>`);return}
   const id=subSel.id,sb=subOf(s,ri,id),others=roster.filter(p=>!s.players.includes(p.id)),full=subSel.w&&preStart(s),opts=(full?[]:['المنظم']).concat(others.map(p=>p.name));if(full&&subSel.name==='المنظم')subSel.name='';
   openSheet(`<h4>${esc(nm(s,id))} · الجولة ${ri+1}</h4><p>${sb?`حالياً يلعب بداله ${esc(sb.n)}.`:'اختر البديل، أو اكتب اسمه.'}</p>
   <div class="seg two wide">${[[0,'هالجولة بس'],[1,'انسحب من البطولة']].map(([k,l])=>`<button data-subw="${k}" aria-pressed="${subSel.w===!!k}">${l}</button>`).join('')}</div>
-  <p class="foot" style="text-align:center;margin-bottom:10px">${full?'البديل ياخذ مكانه من البداية باسمه، وتنحسب له النقاط ويدخل الترتيب.':subSel.w?'البديل يكمل مكانه كل الجولات الباقية، واللاعب ما ياخذ نقاط عنها وينزل آخر الترتيب.':`نتيجة البديل في هالجولة تنحسب لـ${esc(nm(s,id))}، ويرجع يلعب الجولة الجاية.`}</p>
+  <p class="foot" style="text-align:center;margin-bottom:10px">${full?'البديل ياخذ مكانه من البداية باسمه، وتنحسب له النقاط ويدخل الترتيب.':subSel.w?'البديل يكمل مكانه كل الجولات الباقية، واللاعب ما ياخذ نقاط عنها وينزل آخر الترتيب.':`${esc(nm(s,id))} ياخذ نص نقاط البديل في هالجولة وبحد أعلى 7، ويرجع يلعب الجولة الجاية.`}</p>
   <div class="chips ngrid ptiles">${opts.map(x=>`<button class="chip" data-subn="${esc(x)}" aria-pressed="${subSel.name===x}">${esc(x)}</button>`).join('')}</div>
   <form class="attf" id="subf"><input id="subname" placeholder="اسم بديل ثاني" maxlength="30" enterkeyhint="done" aria-label="اسم البديل" value="${opts.includes(subSel.name)?'':esc(subSel.name)}"></form>
   <div style="margin-top:12px"><button class="btn pri" id="subok" ${subSel.name?'':'disabled'}>${subSel.name?'ثبّت البديل':'اختر البديل أولاً'}</button>${sb?`<button class="btn dng" id="subrm">رجّع ${esc(nm(s,id))}${sb.w?' للبطولة':''}</button>`:''}<button class="btn sec" id="subback">رجوع</button></div>`)}
@@ -1503,7 +1506,7 @@ document.addEventListener('click',async e=>{
     if(b.id==='subok'&&subSel.w&&preStart(prev)){const who=nm(prev,id);if(await swapPlayer(prev,id,nmv)){subSel=null;closeSheet();toast(`${nmv} دخل مكان ${who}`)}return}
     s.subs=s.subs||{};
     const old=subOf(s,ri,id),to=b.id==='subok'?(subSel.w?s.schedule.length:ri+1):(old&&old.w?s.schedule.length:ri+1);
-    for(let r=ri;r<to;r++){s.subs[r]=s.subs[r]||{};if(b.id==='subok')s.subs[r][id]={n:nmv,w:subSel.w?1:0};else delete s.subs[r][id]}
+    for(let r=ri;r<to;r++){s.subs[r]=s.subs[r]||{};if(b.id==='subok')s.subs[r][id]={n:nmv,w:subSel.w?1:0,h:subSel.w?0:1};else delete s.subs[r][id]}
     if(b.id==='subok'&&!subSel.w){for(let r=ri+1;r<s.schedule.length;r++){const x=subOf(s,r,id);if(x&&x.w)delete s.subs[r][id]}}
     const who=nm(s,id);subSel=null;closeSheet();undoSnap=clone(prev);await saveSession(s);toast(b.id==='subok'?`${nmv} بدل ${who}`:`رجع ${who}`,true);return}
   if(b.id==='pmsg'){pmSel=null;msgSheet();return}
@@ -1744,11 +1747,11 @@ function meNow(s){if(!ME||ME.watch)return null;
   if(ME.id)return mePlayers(s).includes(ME.id)&&(ME.c===VIEWC||nm(s,ME.id)===ME.n)?{id:ME.id,n:nm(s,ME.id)}:null;
   return ME.c===VIEWC&&ME.n&&meSubs(s).includes(ME.n)?{id:null,n:ME.n}:null}
 /* وش وضع اللاعب في الجولة: يلعب (بنفسه أو بديل لغيره)، راحة، بديله يلعب، أو مو فيها */
-function meRound(s,ri,me){const r=s.schedule[ri];let own=null,asSub=null,by=null;
-  r.m.forEach((m,mi)=>m.forEach((t,ti)=>t.forEach(id=>{const sb=subOf(s,ri,id),x={ri,mi,ti,slot:id};if(id===me.id){if(sb)by=sb;else own=x}else if(sb&&sb.n===me.n)asSub=Object.assign(x,{sub:true})})));
+function meRound(s,ri,me){const r=s.schedule[ri];let own=null,asSub=null,by=null,got=null;
+  r.m.forEach((m,mi)=>m.forEach((t,ti)=>t.forEach(id=>{const sb=subOf(s,ri,id),x={ri,mi,ti,slot:id};if(id===me.id){if(sb){by=sb;const c=s.scores[ri+'_'+mi];if(c)got=subGot(sb,c[ti])}else own=x}else if(sb&&sb.n===me.n)asSub=Object.assign(x,{sub:true})})));
   const x=own||asSub;if(x){const m=r.m[x.mi],k=ri+'_'+x.mi,sv=s.scores[k],sc=sv||drafts[k],ok=sc&&[0,1].every(i=>sc[i]!=null&&sc[i]!=='');
     return Object.assign(x,{k:'play',mate:m[x.ti].filter(id=>id!==x.slot).map(id=>pn(s,ri,id)),opp:m[1-x.ti].map(id=>pn(s,ri,id)),sc:ok?[+sc[x.ti],+sc[1-x.ti]]:null,saved:!!sv})}
-  return by?{k:'subbed',ri,by}:{k:me.id&&r.rest.includes(me.id)?'rest':'none',ri}}
+  return by?{k:'subbed',ri,by,got}:{k:me.id&&r.rest.includes(me.id)?'rest':'none',ri}}
 const cntW=(n,[a,b,c,d])=>n===1?a:n===2?b:n>=3&&n<=10?n+' '+c:n+' '+d;
 const W_PT=['نقطة','نقطتين','نقاط','نقطة'],W_GM=['شوط','شوطين','أشواط','شوط'],W_WIN=['فوز واحد','فوزين','مرات فوز','فوز'],W_RD=['جولة وحدة','جولتين','جولات','جولة'],W_MT=['مباراة وحدة','مباراتين','مباريات','مباراة'];
 const meVs=x=>`${x.mate.length?'مع '+esc(x.mate.join(' و'))+' ':''}ضد ${esc(x.opp.join(' و'))}`;
@@ -1792,10 +1795,10 @@ function meRank(s,me){if(!me.id)return '';const {arr,eq,ties}=rankFor(s),L=arr.f
   return head+`<div class="stats"><div class="stat"><b>${i+1}</b><span>من ${L.length}</span></div><div class="stat"><b>${o.team||eq?o.pts:o.avg.toFixed(1)}</b><span>${o.team||eq?(pts?'النقاط':'الأشواط'):'معدلك'}</span></div><div class="stat"><b>${o.w}</b><span>فوز من ${o.mp}</span></div></div>${t?`<div class="grp megap"><div class="rw"><span class="gr">${t}</span></div></div>`:''}`}
 function meSched(s,me,X){const L=X.filter(x=>me.id||x.k==='play'),left=total(s)-s.schedule.length,cur=curRound(s);
   const row=x=>{const now=!s.done&&x.ri===cur;
-    if(x.k!=='play')return `<div class="rw"><span class="rk">${x.ri+1}</span><span class="gr mute">${x.k==='rest'?'راحة':x.k==='subbed'?(roundDone(s,x.ri)?'لعب':'يلعب')+' بدالك '+esc(x.by.n):roundDone(s,x.ri)?'ما لعبت فيها':'مو فيها'}</span>${now?'<span class="tag menow">الحين</span>':''}</div>`;
+    if(x.k!=='play')return `<div class="rw"><span class="rk">${x.ri+1}</span><span class="gr mute">${x.k==='rest'?'راحة':x.k==='subbed'?(roundDone(s,x.ri)?'لعب':'يلعب')+' بدالك '+esc(x.by.n)+(x.got!=null?' · لك '+cntW(x.got,W_PT):''):roundDone(s,x.ri)?'ما لعبت فيها':'مو فيها'}</span>${now?'<span class="tag menow">الحين</span>':''}</div>`;
     const rs=x.sc&&meRes(x.sc);
     return `<div class="rw"><span class="rk">${x.ri+1}</span><span class="gr">${x.mate.length?`<b>مع ${esc(x.mate.join(' و'))}</b>`:''}<div class="sm">ضد ${esc(x.opp.join(' و'))} · ملعب&nbsp;${x.mi+1}${x.sub?' · بديل '+esc(nm(s,x.slot)):''}</div></span>${rs?`<span class="mers ${rs[1]}"><b>${x.sc[0]}–${x.sc[1]}</b><i>${x.saved?rs[0]:'مبدئية'}</i></span>`:now?'<span class="tag menow">الحين</span>':''}</div>`};
-  return `<div class="sh"><span>جدولي</span></div><div class="grp">${L.map(row).join('')}${left>0&&!s.done?`<div class="rw"><span class="gr mute">باقي ${cntW(left,W_RD)}، تتركب حسب الترتيب أول بأول.</span></div>`:''}</div>${me.id?'':'<p class="foot">أنت بديل، ونتيجتك تنحسب للاعب الأصلي.</p>'}`}
+  return `<div class="sh"><span>جدولي</span></div><div class="grp">${L.map(row).join('')}${left>0&&!s.done?`<div class="rw"><span class="gr mute">باقي ${cntW(left,W_RD)}، تتركب حسب الترتيب أول بأول.</span></div>`:''}</div>${me.id?'':'<p class="foot">أنت بديل، ونقاطك ما تدخل في ترتيب باسمك.</p>'}`}
 function rMe(){const v=$('#v-me'),s=active()||sessions[0];if(!s){v.innerHTML=syGuestWait();return}
   const me=meNow(s);
   if(!me){const sb=meSubs(s),chip=(a,n)=>`<button class="chip" ${a}>${esc(n)}</button>`;
