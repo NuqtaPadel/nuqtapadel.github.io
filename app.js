@@ -576,7 +576,7 @@ const phBox=(t,f)=>({w:1080,h:f==='story'?1920:1350});
 /* لوح الزجاج في صورة الفائز: يغبّش اللي وراه، ويغمق لحاله إذا الصورة فاتحة عشان الاسم ينقرأ دايماً.
    التغبيش بالحساب على نسخة صغيرة (Safari ما يدعم filter في الكانفس)، ونفسه في المعاينة والصورة النهائية */
 /* v = ارتفاع المحتوى. اللوح يطلع لفوق على قد محتواه، ومكانه محفوظ مع الرسمة (c.gb) عشان المعاينة تطابق النهائية */
-const glBox=(f,v)=>{const h=Math.round(v*(f==='story'?1.14:1));return f==='story'?{x:56,y:1700-h,w:968,h,r:52}:{x:56,y:1294-h,w:968,h,r:48}};
+const glQ=f=>f==='story'?1.1:1,glBox=(f,v)=>{const h=Math.round(v*glQ(f));return{x:40,y:(f==='story'?1700:1314)-h,w:1000,h,r:44}};
 function glPaint(g,b){const q=g.canvas.width/1080,w=121,h=Math.round(b.h/8),c=document.createElement('canvas'),m=document.createElement('canvas');
   m.width=w*4;m.height=h*4;const k=m.getContext('2d');k.imageSmoothingQuality='high';k.drawImage(g.canvas,b.x*q,b.y*q,b.w*q,b.h*q,0,0,m.width,m.height);
   c.width=w;c.height=h;const z=c.getContext('2d',{willReadFrequently:true});z.imageSmoothingQuality='high';z.drawImage(m,0,0,w,h);
@@ -636,11 +636,11 @@ async function drawPost(type,fmt,o={}){
   const medal=(x,y,w,h,col,n)=>{const H=h*210/178,lw=Math.round(H*.045),cr=H*.2,cx=x+w/2,cy=y+h/2;g.strokeStyle=col;g.lineWidth=lw;rr(x+lw/2,y+lw/2,w-lw,h-lw,H*.09);g.stroke();g.fillStyle=col;g.fillRect(x+lw/2,cy-lw/2,w-lw,lw);
     dot(cx,cy,cr+lw*1.6,INK);dot(cx,cy,cr,col);T(String(n),cx,cy+cr*.4,{z:Math.round(cr*1.1),w:700,col:INK,al:'center'})};
   /* لوح الزجاج على قد المحتوى (v)، ويرجّع مقاساته */
-  const glOpen=v=>{const b=c.gb=glBox(fmt,v),q=story?1.14:1;if(!o.over)glPaint(g,b);return{b,q,xl:b.x+52,xr:b.x+b.w-52,w0:b.w-104,Y:v=>b.y+v*q}};
+  const glOpen=v=>{const b=c.gb=glBox(fmt,v),q=glQ(fmt);if(!o.over)glPaint(g,b);return{b,q,xl:b.x+36,xr:b.x+b.w-36,w0:b.w-72,Y:v=>b.y+v*q}};
   /* خط المركز بعد كل جولة: r = [نقطة الطرف، نقطة الوسط]، z = [رقم المركز، رقم الجولة] */
-  const plot=(RP,{xr,xl,yt,yb,yn,r,z,lift,nc})=>{const P=RP.path,px=i=>xr-(xr-xl)*i/(P.length-1),py=v=>yt+(yb-yt)*(v-1)/Math.max(1,RP.n-1);
+  const plot=(RP,{xr,xl,yt,yb,yn,r,z,lift,side,nc})=>{const P=RP.path,px=i=>xr-(xr-xl)*i/(P.length-1),py=v=>yt+(yb-yt)*(v-1)/Math.max(1,RP.n-1);
     g.strokeStyle=LIME;g.lineWidth=6;g.lineJoin=g.lineCap='round';g.beginPath();let on=false;P.forEach((v,i)=>{if(!v)return;on?g.lineTo(px(i),py(v)):g.moveTo(px(i),py(v));on=true});g.stroke();
-    const f=P.findIndex(v=>v),e1=P.length-1;P.forEach((v,i)=>{T(String(i+1),px(i),yn,{z:z[1],col:nc,al:'center'});if(!v)return;const e=i===f||i===e1;dot(px(i),py(v),e?r[0]:r[1],LIME);if(e)T(String(v),px(i),py(v)-lift,{z:z[0],w:700,al:'center'})})};
+    const f=P.findIndex(v=>v),e1=P.length-1;P.forEach((v,i)=>{T(String(i+1),px(i),yn,{z:z[1],col:nc,al:'center'});if(!v)return;const e=i===f||i===e1;dot(px(i),py(v),e?r[0]:r[1],LIME);if(e)T(String(v),px(i)+(side?(i===e1?-side:side):0),py(v)+(side?z[0]*.36:-lift),{z:z[0],w:700,al:'center'})})};
   const axis=(RP,{yt,yb,l0,l1})=>{g.strokeStyle=sa(.14);g.lineWidth=2;[yt,RP.n>1?yb:yt].forEach(y=>{g.beginPath();g.moveTo(l0,y);g.lineTo(l1,y);g.stroke()})};
   const kickAt=(t,y)=>T(t,R,y+32,{z:32,w:700,col:LIME,max:CW});
 
@@ -732,12 +732,13 @@ async function drawPost(type,fmt,o={}){
   }else if(type==='winner'){
     const a=rankFor(s).arr.filter(x=>x.mp&&!x.out),w=a[0]||{pts:0,avg:0},wdate=fmtDate(sDay(s),{weekday:'long',day:'numeric',month:'long'});
     const kt=isT(s)?'بطل '+(s.name||'البطولة'):'بطل الجلسة · '+fmtDate(sDay(s),{day:'numeric',month:'long'}),rest=[[2,a[1]],[3,a[2]]].filter(x=>x[1]).map(([k,v])=>[k,ename(s,v)]);
-    if(glass){const{xl,xr,w0,q,Y}=glOpen(rest.length?502:392),r=62*q,cx=xl+r+18*q,cy=Y(136);
-      T(kt,xr,Y(76),{z:Math.round(36*q),w:700,col:LIME,max:w0-2*r-60*q});T(a[0]?ename(s,a[0]):'—',xr,Y(202),{z:Math.round(124*q),w:700,max:w0-2*r-60*q,min:30});
-      dot(cx,cy,r+18*q,'rgba(205,235,75,.2)');dot(cx,cy,r,LIME);T('1',cx,cy+r*.36,{z:Math.round(r*1.05),w:700,col:INK,al:'center'});
-      T(`${valOf(s,w)} ${unitOf(s,w)} · ${wdate}`,xr,Y(302),{z:Math.round(36*q),max:w0});
-      if(rest.length){g.fillStyle=sa(.22);g.fillRect(xl,Y(338),w0,2);const bw=(w0-24)/2;rest.forEach(([k,v],i)=>{const x=xr-i*(bw+24),cy=Y(392);dot(x-24,cy,24,SAND);T(String(k),x-24,cy+10,{z:28,w:700,col:INK,al:'center'});T(v,x-64,cy+12,{z:Math.round(34*q),w:700,max:bw-64,min:18})})}
-      T('مبروك للبطل، وشكراً لكل اللاعبين',W/2,Y(rest.length?468:358),{z:Math.round(28*q),col:sa(.85),al:'center',max:w0});
+    if(glass){/* شريط قصير تحت: اللاعب هو الصورة */
+      const{xl,xr,w0,q,Y}=glOpen(rest.length?256:200),r=44*q,cx=xl+r+12*q,cy=Y(84),mw=w0-2*r-44*q;
+      T(kt,xr,Y(48),{z:Math.round(30*q),w:700,col:LIME,max:mw});T(a[0]?ename(s,a[0]):'—',xr,Y(114),{z:Math.round(72*q),w:700,max:mw,min:30});
+      dot(cx,cy,r+12*q,'rgba(205,235,75,.2)');dot(cx,cy,r,LIME);T('1',cx,cy+r*.36,{z:Math.round(r*1.05),w:700,col:INK,al:'center'});
+      const ow=T(`${valOf(s,w)} ${unitOf(s,w)} · ${wdate}`,xr,Y(178),{z:Math.round(28*q),max:w0*.52});
+      T('مبروك للبطل، وشكراً لكل اللاعبين',xl,Y(178),{z:Math.round(25*q),col:sa(.85),al:'left',max:w0-ow-24});
+      if(rest.length){const bw=(w0-24)/2;rest.forEach(([k,v],i)=>{const x=xr-i*(bw+24),cy=Y(220);dot(x-20,cy,20,SAND);T(String(k),x-20,cy+9,{z:25,w:700,col:INK,al:'center'});T(v,x-54,cy+11,{z:Math.round(30*q),w:700,max:bw-54,min:18})})}
       return await done()}
     kick(kt);
     B.push([story?300:230,y=>{const r=story?140:105,cx=W/2,cy=y+r+10;dot(cx,cy,r+26,'rgba(205,235,75,.15)');dot(cx,cy,r,LIME);T('1',cx,cy+r*.36,{z:r*1.05,w:700,col:INK,al:'center'})}]);
@@ -750,19 +751,20 @@ async function drawPost(type,fmt,o={}){
     const {arr}=rankFor(s),L=arr.filter(x=>x.mp),i=L.findIndex(x=>x.team?x.team.includes(o.pid):x.id===o.pid),ob=L[i]||{pts:0,avg:0,w:0,mp:0},rk=i+1;
     const tc=s.done&&isT(s)?(VIEWC?(s._tc||{})[o.pid]||0:tourCount(s,o.pid)):0,MS=[[25,'#D4A84B'],[10,LIME],[5,SAND]].find(x=>x[0]===tc),BN=I.name||'نقطة';
     const RP=isT(s)&&s.done&&!ob.out&&ob.id?rankPath(s,ob.id):null,chart=RP&&RP.path.filter(v=>v).length>=3;
-    if(glass){/* نفس عناصر البطاقة بدون صورة، مرتبة داخل اللوح: الاسم والوسام، المربعات، خط المركز، السطر الأخير */
-      const ch=story?250:196,foot=chart?382+ch:382,{q,xl,xr,w0,Y}=glOpen(foot+60),mw=MS?118*q:0;
-      T(sName(s),xr,Y(62),{z:Math.round(34*q),w:700,col:LIME,max:w0-mw});T(nm(s,o.pid),xr,Y(168),{z:Math.round(108*q),w:700,max:w0-mw,min:30});
-      if(MS)medal(xl,Y(36),92*q,124*q,MS[1],tc);
-      const tw=(w0-32)/3,th=134*q;
-      [['المركز',ob.out?'—':String(rk),ob.out?'انسحب':'من '+L.length,rk<=3&&!ob.out],['النقاط',valOf(s,ob),eqOf(s)?'':'معدل'],['الفوز',String(ob.w),'من '+ob.mp]].forEach(([k,v,u,hl],i)=>{const x=xr-i*(tw+16),y=Y(230),ink2=hl?'rgba(16,38,59,.8)':sa(.85);
-        g.fillStyle=hl?LIME:sa(.1);rr(x-tw,y,tw,th,24);g.fill();T(k,x-24,y+40*q,{z:Math.round(27*q),w:hl?700:400,col:ink2});
-        const vw=T(v,x-24,y+112*q,{z:Math.round(76*q),w:700,col:hl?INK:SAND,max:tw-48-(u?80*q:0),min:36});if(u)T(u,x-24-vw-14,y+111*q,{z:Math.round(27*q),col:ink2,max:tw-48-vw-14})});
-      if(chart){const y=Y(380),h=(ch-14)*q;g.fillStyle=sa(.1);rr(xl,y,w0,h,24);g.fill();T('مركزك بعد كل جولة',W/2,y+38*q,{z:Math.round(25*q),col:sa(.85),al:'center'});
-        const A={xr:xr-52,xl:xl+52,yt:y+72*q,yb:y+h-52*q,yn:y+h-14*q,l0:xl+24,l1:xr-24,r:[13,8],z:[Math.round(30*q),Math.round(23*q)],lift:22*q,nc:sa(.8)};axis(RP,A);plot(RP,A)}
-      const ty=Y(foot+30),fz=Math.round(26*q),half=(w0-28)/2,ft=MS?`وسام الحضور · ${tc} ${tc>10?'بطولة':'بطولات'} مع ${BN}`:tc===1?`أهلاً في ${BN} · أول بطولة`:tc>1?`البطولة ${tc} مع ${BN}`:'',th1='شكراً على مشاركتك، نشوفك في الجاية';
+    if(glass){/* كل عناصر البطاقة في شريط قصير تحت، عشان يبان اللاعب: الاسم وجنبه الأرقام، خط المركز، السطر الأخير. والوسام فوق على الطرف */
+      const foot=chart?256:166,{q,xl,xr,w0,Y}=glOpen(foot+24),tw=146*q,th=104*q,nw=w0-3*tw-16-28,full=nm(s,o.pid),ws=full.split(' ');
+      T(sName(s),xr,Y(50),{z:Math.round(28*q),w:700,col:LIME,max:nw});
+      let ls=[full],z=fit(full,nw,Math.round(76*q),24);if(z<46*q&&ws.length>1){for(let k=1;k<ws.length;k++){const l=[ws.slice(0,k).join(' '),ws.slice(k).join(' ')],v=Math.min(...l.map(t=>fit(t,nw,Math.round(38*q),24)));if(ls.length<2||v>z){z=v;ls=l}}}
+      ls.forEach((t,k)=>T(t,xr,Y(ls.length>1?88+k*38:112),{z,w:700,max:nw,min:20}));
+      [['المركز',ob.out?'—':String(rk),ob.out?'انسحب':'من '+L.length,rk<=3&&!ob.out],[(eqOf(s)?'':'معدل ')+(fmtOf(s).count==='pts'?'النقاط':'الأشواط'),valOf(s,ob),''],['الفوز',String(ob.w),'من '+ob.mp]].forEach(([k,v,u,hl],i)=>{const x=xl+(3-i)*tw+(2-i)*8,y=Y(22),ink2=hl?'rgba(16,38,59,.85)':sa(.88);
+        g.fillStyle=hl?LIME:sa(.12);rr(x-tw,y,tw,th,18);g.fill();T(k,x-14,y+32*q,{z:Math.round(23*q),w:hl?700:400,col:ink2,max:tw-28,min:16});
+        const vw=T(v,x-14,y+86*q,{z:Math.round(56*q),w:700,col:hl?INK:SAND,max:tw-28,min:30});if(u)T(u,x-14-vw-8,y+85*q,{z:Math.round(23*q),col:ink2,max:tw-28-vw-8,min:14})});
+      if(chart){T('مركزك بعد',xr,Y(168),{z:Math.round(24*q),col:sa(.88)});T('كل جولة',xr,Y(198),{z:Math.round(24*q),col:sa(.88)});
+        const A={xr:xr-190*q,xl:xl+52,yt:Y(152),yb:Y(188),yn:Y(218),l0:xl+52,l1:xr-190*q,r:[10,7],z:[Math.round(34*q),Math.round(21*q)],side:32,nc:sa(.8)};axis(RP,A);plot(RP,A)}
+      const ty=Y(foot),fz=Math.round(25*q),half=(w0-28)/2,ft=MS?`وسام الحضور · ${tc} ${tc>10?'بطولة':'بطولات'} مع ${BN}`:tc===1?`أهلاً في ${BN} · أول بطولة`:tc>1?`البطولة ${tc} مع ${BN}`:'',th1='شكراً على مشاركتك، نشوفك في الجاية';
       if(ft){T(ft,xr,ty,{z:fz,w:700,col:MS?MS[1]:tc===1?LIME:SAND,max:half,min:18});T(th1,xl,ty,{z:fz,col:sa(.85),al:'left',max:half,min:18})}
       else T(th1,W/2,ty,{z:fz,col:sa(.85),al:'center',max:w0});
+      if(MS){const mw=74*q,mh=100*q,my=top+(I.tag&&I.handle?90:70);g.fillStyle='rgba(16,38,59,.72)';rr(X-8,my-8,mw+16,mh+16,18);g.fill();medal(X,my,mw,mh,MS[1],tc)}
       return await done()}
     if(story)B.push([50,y=>T(sName(s),R,y+40,{z:42,w:700,col:LIME,max:CW,min:28})]);else kick(sName(s));
     if(story){/* الاسم كبير وكامل دايماً: سطر، وإذا طويل سطرين */
