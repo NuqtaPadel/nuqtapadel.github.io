@@ -49,7 +49,7 @@ test('الطلب المشفر: يفتحه مفتاح المنظّم بس، وأ�
   const k = await L.boxNew(), other = await L.boxNew(), id = 'r0123456789abcdef', x = await L.seal(k.pub, id, { name: 'لاعب <b>', a: club, t: 5 });
   assert.ok(!x.includes('لاعب') && x.length < 1500);
   const r = await L.open(k.key, id, x);
-  assert.deepEqual({ ...r, a: [...r.a] }, { id, name: 'لاعب b', a: club, t: 5 });
+  assert.deepEqual({ ...r, a: [...r.a] }, { id, dev: id, name: 'لاعب b', a: club, t: 5 });
   assert.equal(await L.open(other.key, id, x), null);
   assert.equal(await L.open(k.key, 'r0123456789abcdee', x), null);
   for (const bad of ['', 'v1.a.b.c', x.slice(0, -6) + 'AAAA==', 'x'.repeat(9999), null]) assert.equal(await L.open(k.key, id, bad), null);

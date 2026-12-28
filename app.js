@@ -1338,7 +1338,7 @@ function regPage(){const R=regOf(),cap=regCap(),P=PP||(PP=ppLoad()),d=ppDate(P.d
   <div class="stats"><div class="stat"><b>${inn.length}/${cap}</b><span>مسجلين</span></div><div class="stat"><b>${paid}</b><span>دفعوا</span></div><div class="stat"><b>${wait.length}</b><span>انتظار</span></div></div>
   <div class="sh"><span>المقاعد</span></div><div class="balls" role="img" aria-label="دفعوا ${paid} من ${cap}">${Array.from({length:cap},(_,i)=>`<i${i<paid?' class="on"':''}></i>`).join('')}</div><div class="grp">${inn.map(rowE).join('')||'<div class="pend">اضغط على أسماء اللي يسجلون تحت، بترتيب تسجيلهم.</div>'}</div>
   ${wait.length?`<div class="sh"><span>قائمة الانتظار</span></div><div class="grp">${wait.map((e,i)=>rowE(e,cap+i)).join('')}</div><p class="foot">إذا أحد من المقاعد انشال، أول واحد في الانتظار يطلع مكانه تلقائياً.</p>`:''}
-  <div class="sh"><span>أسئلة المستوى</span></div>${lqHTML()}<div class="grp">${lvBox()?'':`<button class="rw orow" id="lvon"><span class="gr">شغّل استقبال الطلبات<div class="sm">اللاعب يضغط «أرسل»، ويطلع لك طلبه هنا بدون نسخ ولصق</div></span><span class="chev">‹</span></button>`}<button class="rw orow" id="lvpaste"><span class="gr">الصق رسالة لاعب<div class="sm">يطلع مستواه وتنحفظ إجاباته في ملفه</div></span><span class="chev">‹</span></button><button class="rw orow" id="lvlink"><span class="gr">انسخ رابط الأسئلة</span></button></div>
+  <div class="sh"><span>أسئلة المستوى</span></div>${lqHTML()}<div class="grp">${lvBox()?'':`<button class="rw orow" id="lvon"><span class="gr">شغّل استقبال الطلبات<div class="sm">اللاعب يضغط «أرسل»، ويطلع لك طلبه هنا بدون نسخ ولصق</div></span><span class="chev">‹</span></button>`}<button class="rw orow" id="lvpaste"><span class="gr">الصق رسالة لاعب<div class="sm">يطلع مستواه وتنحفظ إجاباته في ملفه</div></span><span class="chev">‹</span></button><button class="rw orow" id="lvlink"><span class="gr">انسخ رابط الأسئلة</span></button>${lvBox()?`<button class="rw orow" id="lvstop"><span class="gr">وقّف الاستقبال أو غيّر الرابط</span><span class="chev">‹</span></button>`:''}</div>
   <div class="sh"><span>سجّل لاعب</span></div><div class="chips ngrid">${avail.map(p=>`<button class="chip" data-rgadd="${esc(p.id)}">${esc(p.name)}</button>`).join('')}${addOpen?`<form class="addf" id="rgaddf"><input id="rgnew" placeholder="اسم اللاعب" maxlength="30" aria-label="اسم اللاعب" enterkeyhint="done"><button>أضف</button></form>`:'<button class="chip nadd" id="rgaddtile">+ لاعب جديد</button>'}</div>
   <div style="margin-top:22px"><button class="btn pri" id="rggo" ${inn.length>=4?'':'disabled'}>ولّد جدول البطولة بالمسجلين (${inn.length})</button>
   ${inn.length-paid>0&&inn.length>=4?`<p class="foot" style="text-align:center">${inn.length-paid} ما دفعوا للحين.</p>`:''}
@@ -1398,6 +1398,10 @@ function lvProf(id){const p=roster.find(x=>x.id===id);if(GUEST||!p)return '';con
   ${lv?`<button class="rw orow" data-lvsee="${esc(id)}"><span class="gr">المستوى<div class="sm">من إجاباته، ${fmtDate(lv.at,{day:'numeric',month:'long'})}</div></span><b><bdi>${LVQ.level(lv.a)}</bdi></b><span class="chev">‹</span></button>`:''}</div>`}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(b.id==='lvlink'){copyAny(lvUrl(),'انسخ الرابط',b);return}
+  if(b.id==='lvstop'){lvStopSheet();return}
+  if(b.id==='lqnew'||b.id==='lqoff'){const nw=b.id==='lqnew';if(DEMO){LQ=[];closeSheet();render();toast('في التجربة ما فيه رابط حقيقي');return}
+    btnBusy(b,nw?'يجهز…':'يوقف…');try{await lvBoxOff();if(nw)await lvBoxNew();closeSheet();render();toast(nw?'الرابط القديم وقف. انسخ الجديد وأرسله':'وقف الاستقبال')}
+    catch(err){if(lvBox())btnIdle(b);else{closeSheet();render()}toast(lvBox()?'ما وقف، تأكد من النت وجرّب مرة ثانية':'القديم وقف، والجديد ما اشتغل. اضغط «شغّل استقبال الطلبات»')}return}
   if(b.id==='lvon'){btnBusy(b,'يجهز…');try{await lvBoxNew();render();toast('اشتغل. انسخ الرابط الجديد وأرسله للاعبين')}catch(err){render();toast('ما اشتغل، تأكد من النت وجرّب مرة ثانية')}return}
   if(d.lqsee){const r=LQ.find(x=>x.id===d.lqsee);if(r)lqOpen(r);return}
   if(d.lqreg){const r=LQ.find(x=>x.id===d.lqreg);if(!r)return;lqOpen(r,true);if(!lvIn.pid&&lvMatch(r.name).length){lvSheet();return}await lvSave(true);return} // اسم يشبه لاعب عنده: يختار بنفسه
@@ -1408,24 +1412,36 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.lvset){const p=roster.find(x=>x.id===d.pid);if(!p)return;p[d.lvset]=p[d.lvset]===d.v?'':d.v;await saveGroups();profile(p.id);return}
   if(d.lvsee){const p=roster.find(x=>x.id===d.lvsee);if(p&&p.lv)openSheet(`<h4>${esc(p.name)}</h4>${lvHead(p.lv.a)}<div class="sh"><span>إجاباته</span></div>${lvAns(p.lv.a)}<div style="margin-top:12px"><button class="btn sec" data-close="1">تم</button></div>`)}});
 /* ---------- طلبات اللاعبين من صفحة الأسئلة ----------
-   v/{b}: مفتاح التشفير العام وكود الصندوق، محمي من التعديل بنفس قاعدة رابط العرض (h لسر ما ينحفظ، فما يتغير أبدًا).
-   t/{q}: الصندوق، خانة g.r… لكل لاعب. المفتاح السري g.lvb.key ينحفظ مع الجماعة، فيوصل لأجهزة المنظّم المربوطة.
+   صندوق الطلبات q/{c} في مشروع LVQ.base المنفصل: k المفتاح العام، g خانة لكل إرسال، s='off' يعني موقوف.
+   المفتاح السري g.lvb.key ينحفظ مع الجماعة، فيوصل لأجهزة المنظّم المربوطة. ومنه سر الكتابة رقم n: القواعد ما تخلي غير المنظّم يمسح أو يوقف (h = sha للسر الجاي، x = السر الحالي).
    الطلب يبقى في الصندوق لين يتسجل أو ينحذف (g.lvd يتذكره)، وينمسح من النت بعد نص دقيقة عشان «تراجع» يرجعه. */
-let LQ=DEMO?[{id:'r1',name:'سلمان',a:[4,4,1,2,3,3,3,3,3,1,2],t:1},{id:'r2',name:'أبو ذر',a:[5,5,2,3,4,4,4,4,3,2,3],t:2}]:[],lqBusy=false,lqNew=null;
-const lvHome=()=>tourG()||grp(),lvBox=()=>{const g=groups.length&&lvHome();return DEMO?{b:''}:g&&g.lvb&&g.lvb.key?g.lvb:null};
-const lvUrl=()=>{const x=lvBox();return LVURL+(x&&x.b?'?b='+x.b:'')};
+const LQMAX=40; // أكثر من كذا ما تنعرض، ويطلع تنبيه بالرابط الجديد
+let lqMem=new Map(),LQ=DEMO?[{id:'r1',name:'سلمان',a:[4,4,1,2,3,3,3,3,3,1,2],t:1},{id:'r2',name:'أبو ذر',a:[5,5,2,3,4,4,4,4,3,2,3],t:2}]:[],lqBusy=false,lqNew=null;
+const lvHome=()=>tourG()||grp(),lvBox=()=>{const g=groups.length&&lvHome();return DEMO?{c:''}:g&&g.lvb&&g.lvb.c?g.lvb:null};
+const lvUrl=()=>{const x=lvBox();return LVURL+(x&&x.c?'?b='+x.c:'')};
 const lqKey=r=>r.id+'.'+r.t,lqGone=g=>new Set(((g&&g.lvd)||[]).map(x=>x.k)),lqList=()=>{const s=lqGone(groups.length&&lvHome());return LQ.filter(r=>!s.has(lqKey(r)))};
 function lqDone(r){const g=lvHome();g.lvd=((g.lvd)||[]).concat({k:r.rq,at:Date.now()}).slice(-200)}
 function lqOpen(r,quiet){const m=lvMatch(r.name);lvIn={a:r.a,name:r.name,rq:lqKey(r),pid:m[0]&&lvKey(m[0].name)===lvKey(r.name)?m[0].id:''};if(!quiet)lvSheet()}
-function lqHTML(){const L=lqList();return L.length?`<div class="grp lqs">${L.map(r=>`<div class="rw"><button class="gr lqn" data-lqsee="${esc(r.id)}"><b>${esc(r.name)}</b><span class="sm">المستوى <bdi>${LVQ.level(r.a)}</bdi> · يده ${LVH['RL'[LVQ.at(r.a,'hand')-1]]} · جهته ${LVS['RLB'[LVQ.at(r.a,'side')-1]]}</span></button><button class="paid on" data-lqreg="${esc(r.id)}">سجّله</button><button class="rgx" data-lqsee="${esc(r.id)}" aria-label="تفاصيل طلب ${esc(r.name)}">‹</button></div>`).join('')}</div><p class="foot" style="margin-bottom:10px">الطلب ما يحجز مقعد. اضغط على الاسم لإجاباته أو لحذفه.</p>`:''}
-async function lvBoxNew(){const g=lvHome(),k=await LVQ.boxNew(),mk=async(p,f)=>{for(let i=0;i<5;i++){const c=String(Math.floor(1e5+Math.random()*9e5)),r=await fetch(FSR()+p+c+'?'+Object.keys(f).map(x=>'updateMask.fieldPaths='+x).join('&')+'&currentDocument.exists=false',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:f})});if(r.ok)return c;if(![400,403,409].includes(r.status))break}throw new Error('box')};
-  const q=await mk('t/',{s:fsStr('')}),b=await mk('v/',{s:fsStr(JSON.stringify({gone:1,box:{k:k.pub,q}})),d:fsStr('{}'),t:fsStr(Date.now()),h:fsStr(await sha(rnd(16)))});g.lvb={b,q,key:k.key};await saveGroups()}
-async function lqTick(){if(GUEST||DEMO||lqBusy||!SYB()||document.visibilityState!=='visible'||!groups.length)return;const g=lvHome(),x=lvBox();if(!x)return;lqBusy=true;
-  try{const doc=await fsGet(x.q),F=Object.entries((doc&&doc.g)||{}).filter(([f,v])=>/^r[0-9a-f]{16}$/.test(f)&&v).slice(0,200),N=(await Promise.all(F.map(([f,v])=>LVQ.open(x.key,f,v)))).filter(Boolean).sort((a,b)=>a.t-b.t).slice(0,60);
-    const old=new Set(((lvHome()||{}).lvd||[]).filter(d=>Date.now()-d.at>3e4).map(d=>d.k)),del=N.filter(r=>old.has(lqKey(r))).map(r=>r.id);
+function lqHTML(){const L=lqList();return L.length?`${L.length>LQMAX?`<div class="note" style="margin:0 0 10px">وصلك ${L.length} طلب، والمعروض أول ${LQMAX}. إذا أغلبها مزح، سجّل اللي تعرفهم وبعدها سوِّ رابط جديد.</div>`:''}<div class="grp lqs">${L.slice(0,LQMAX).map(r=>`<div class="rw"><button class="gr lqn" data-lqsee="${esc(r.id)}"><b>${esc(r.name)}</b><span class="sm">المستوى <bdi>${LVQ.level(r.a)}</bdi> · يده ${LVH['RL'[LVQ.at(r.a,'hand')-1]]} · جهته ${LVS['RLB'[LVQ.at(r.a,'side')-1]]}</span></button><button class="paid on" data-lqreg="${esc(r.id)}">سجّله</button><button class="rgx" data-lqsee="${esc(r.id)}" aria-label="تفاصيل طلب ${esc(r.name)}">‹</button></div>`).join('')}</div><p class="foot" style="margin-bottom:10px">الطلب ما يحجز مقعد. اضغط على الاسم لإجاباته أو لحذفه.</p>`:''}
+const lqSec=(key,n)=>sha(key+'.'+n),lqNet=async(u,f)=>{const r=await fetch(LVQ.base()+u,f?{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:f})}:{cache:'no-store'});if(!r.ok){const e=new Error('box '+r.status);e.st=r.status;throw e}return r.json()};
+async function lvBoxNew(){const g=lvHome(),k=await LVQ.boxNew(),f={s:fsStr(''),g:fsMap({}),n:fsStr('0'),h:fsStr(await sha(await lqSec(k.key,0))),k:fsStr(k.pub)};
+  for(let i=0;;i++){const c=String(Math.floor(1e5+Math.random()*9e5));try{await lqNet(c+'?'+Object.keys(f).map(x=>'updateMask.fieldPaths='+x).join('&')+'&currentDocument.exists=false',f);g.lvb={c,key:k.key};break}catch(e){if(i>3||![400,403,409].includes(e.st))throw e}}
+  await saveGroups()}
+/* كتابة المنظّم. لو سبقه جهازه الثاني يرفضها السيرفر (403)، فيعيد مرة بالرقم الجديد */
+async function lqWrite(x,f,paths,again){const n=+((await lqNet(x.c+'?mask.fieldPaths=n')).fields.n.stringValue);
+  try{await lqNet(x.c+'?'+[...paths,'x','n','h'].map(p=>'updateMask.fieldPaths='+p).join('&')+'&mask.fieldPaths=n',{...f,x:fsStr(await lqSec(x.key,n)),n:fsStr(String(n+1)),h:fsStr(await sha(await lqSec(x.key,n+1)))})}catch(e){if(e.st===403&&!again)return lqWrite(x,f,paths,1);throw e}}
+/* الإيقاف: علامة off في الصندوق (صفحة اللاعب تقراها قبل الإرسال) ومسح كل الطلبات. ما يدخل في «تراجع» لأن الصندوق القديم ما يرجع */
+async function lvBoxOff(){const x=lvBox();if(!x)return;await lqWrite(x,{s:fsStr('off'),g:fsMap({})},['s','g']);delete lvHome().lvb;LQ=[];lqNew=null;lqMem.clear();if(window.APPUX)APPUX.toasted('',true);await saveGroups()}
+function lvStopSheet(){const n=lqList().length;openSheet(`<h4>وقّف الاستقبال</h4><p>الرابط الحالي يوقف، ${n?`و${n===1?'الطلب اللي ما سجلته ينمسح':n===2?'الطلبين اللي ما سجلتهم ينمسحون':'الطلبات اللي ما سجلتها ('+n+') تنمسح'}`:'واللي يفتحه تطلع له الرسالة ينسخها'}. اللاعبين المسجلين ما يتغير عليهم شي.</p>
+  <div style="display:grid;gap:10px;margin-top:14px"><button class="btn pri" id="lqnew">سوِّ رابط جديد</button><button class="btn dng" id="lqoff">وقّف بدون رابط جديد</button><button class="btn sec" data-close="1">إلغاء</button></div>`)}
+async function lqTick(){if(GUEST||DEMO||lqBusy||document.visibilityState!=='visible'||!groups.length)return;const g=lvHome(),x=lvBox();if(!x)return;lqBusy=true;
+  try{const F=Object.entries(fsDecode(await lqNet(x.c+'?mask.fieldPaths=g')).g).filter(([f,v])=>/^r[0-9a-f]{16}$/.test(f)&&v),M=new Map();for(const[f,v]of F){const k=f+v;M.set(k,lqMem.has(k)?lqMem.get(k):await LVQ.open(x.key,f,v))}
+    if((lvBox()||{}).c!==x.c){lqBusy=false;return} // تغيّر الرابط وإحنا نقرا القديم
+    lqMem=M;const A=[...M.values()].filter(Boolean).sort((a,b)=>a.t-b.t),last=new Map(A.map(r=>[r.dev,r.id])),N=A.filter(r=>last.get(r.dev)===r.id);
+    const old=new Set(((lvHome()||{}).lvd||[]).filter(d=>Date.now()-d.at>3e4).map(d=>d.k)),del=A.filter(r=>last.get(r.dev)!==r.id||old.has(lqKey(r))).map(r=>r.id).slice(0,100);
     const was=JSON.stringify(lqList()),seen=lqNew;LQ=N.filter(r=>!del.includes(r.id));const L=lqList();lqNew=new Set(L.map(lqKey));
-    if(JSON.stringify(L)!==was)safeRender();const nw=L.filter(r=>!seen||!seen.has(lqKey(r)));if(nw.length)toast(nw.length===1?`طلب تسجيل جديد: ${nw[0].name}`:`عندك ${nw.length} طلبات تسجيل جديدة`);
-    if(del.length)await fsPatch(x.q,{},del.map(i=>'g.'+i))}catch(e){}
+    if(JSON.stringify(L)!==was)safeRender();const nw=L.filter(r=>!seen||!seen.has(lqKey(r)));if(nw.length&&(!seen||L.length<=LQMAX))toast(nw.length===1?`طلب تسجيل جديد: ${nw[0].name}`:`عندك ${nw.length} طلبات تسجيل جديدة`);
+    if(del.length)await lqWrite(x,{},del.map(i=>'g.'+i))}catch(e){}
   lqBusy=false}
 if(!GUEST&&!DEMO){setInterval(lqTick,15000);setTimeout(lqTick,1500);document.addEventListener('visibilitychange',lqTick);addEventListener('online',lqTick)}
 document.addEventListener('submit',e=>{if(e.target.id==='lvf'){e.preventDefault();lvRead(e.target.t.value)}});
@@ -2143,7 +2159,7 @@ if(!inClaude){
 }
 /* واجهة صغيرة لملف app-ux.js (الشكل والتجربة بس) */
 window.APP={fmtSheet,get fmtName(){if(!groups.length||isTourG(grp()))return '';const f=fmtOf(Object.assign({},cfg,grp().fmt||{}));return f.mode==='fixed'?'فرق ثابتة':f.fmt==='mex'?'مكسيكانو':'أمريكانو'},get tab(){return tab},get orgPage(){return orgPage},get db(){return db},DEMO,GUEST,get JOINED(){return !!JOIN},get ACCT(){return !!AC},acSheet,get SYNC(){return !!SYB()},joinSheet,syLeave,render,openSheet,closeSheet,toast,identSheet,rosterSheet,groupSheet,setDemo,backup,
-  get unpaid(){try{const g=farTour()||grp(),L=(g&&g.reg&&g.reg.list)||[];return L.slice(0,regCap()).filter(e=>!(e.paid||e.free)).length+lqList().length}catch(e){return 0}},
+  get unpaid(){try{const g=farTour()||grp(),L=(g&&g.reg&&g.reg.list)||[];return L.slice(0,regCap()).filter(e=>!(e.paid||e.free)).length+Math.min(lqList().length,99)}catch(e){return 0}},
   go(t,op){if(t==='org'&&op)toTour();tab=t;if(op!==undefined)orgPage=op;render();window.scrollTo(0,0)},
   // للحركات (motion.js): قراءة بس
   mot(){if(!groups.length)return null;const a=active(),s=a||sessions[0];if(!s)return{sid:null,gid};const {arr,eq}=rankFor(s),u=arr[0]&&arr[0].team?'w':eq?'p':'a';

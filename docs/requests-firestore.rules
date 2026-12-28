@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    match /q/{code} {
+      function old() { return resource.data; }
+      function now() { return request.resource.data; }
+      function diff() { return now().diff(old()).affectedKeys(); }
+      function player() { return old().s == '' && diff().hasOnly(['g']) && now().g.diff(old().g).affectedKeys().size() == 1 && now().g.diff(old().g).addedKeys().size() == 1; }
+      function owner() { return diff().hasOnly(['s', 'g', 'n', 'h', 'x']) && now().x is string && hashing.sha256(now().x).toHexString() == old().h && now().h is string && now().h.size() == 64 && now().g is map; }
+      allow get: if true;
+      allow create: if code.matches('^[0-9]{6}$') && now().keys().hasOnly(['s', 'g', 'n', 'h', 'k']) && now().s == '' && now().g.size() == 0 && now().n == '0' && now().h.size() == 64 && now().k.size() < 200;
+      allow update: if player() || owner();
+    }
+  }
+}

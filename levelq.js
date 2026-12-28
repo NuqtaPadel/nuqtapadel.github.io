@@ -37,11 +37,14 @@ const boxNew=async()=>{const k=await crypto.subtle.generateKey(E,true,['deriveBi
 /* id = خانة الطلب في الصندوق، وتدخل في التشفير عشان ما تنفع نسخة منه في خانة ثانية */
 async function seal(pub,id,r){const k=await crypto.subtle.generateKey(E,true,['deriveBits']),eph=new Uint8Array(await crypto.subtle.exportKey('raw',k.publicKey)),iv=crypto.getRandomValues(new Uint8Array(12)),te=new TextEncoder();
  const key=await boxKey(k.privateKey,await crypto.subtle.importKey('raw',ub(pub),E,false,[]),eph);
- return'v1.'+b64(eph)+'.'+b64(iv)+'.'+b64(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:te.encode(id)},key,te.encode(JSON.stringify({n:cleanName(r.name),a:r.a.join(''),t:r.t}))))}
-/* يرجع {id,name,a,t} أو null لأي شي خربان أو مو من صفحتنا */
+ return'v1.'+b64(eph)+'.'+b64(iv)+'.'+b64(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:te.encode(id)},key,te.encode(JSON.stringify({n:cleanName(r.name),a:r.a.join(''),t:r.t,i:r.i}))))}
+/* يرجع {id,dev,name,a,t} (dev = نفس الجهاز ونفس الاسم) أو null لأي شي خربان أو مو من صفحتنا */
 async function open(key,id,txt){try{if(typeof txt!=='string'||txt.length>1500)return null;const[v,e,iv,c]=txt.split('.');if(v!=='v1')return null;const eph=ub(e);
  const k=await boxKey(await crypto.subtle.importKey('pkcs8',ub(key),E,false,['deriveBits']),await crypto.subtle.importKey('raw',eph,E,false,[]),eph);
  const o=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(iv),additionalData:new TextEncoder().encode(id)},k,ub(c)))),a=/^\d{11}$/.test(o.a)?[...o.a].map(Number):null,name=cleanName(o.n);
- return ok(a)&&name&&Number.isFinite(o.t)?{id,name,a,t:o.t}:null}catch(_){return null}}
-return{boxNew,seal,open,Q,LV,TX,ok,score,level,encode,decode,cleanName,message,at}})();
+ return ok(a)&&name&&Number.isFinite(o.t)?{id,dev:/^[0-9a-f]{16}$/.test(o.i)?o.i:id,name,a,t:o.t}:null}catch(_){return null}}
+/* مشروع Firebase لطلبات اللاعبين بس، منفصل عن البطولات: لو أحد أغرقه ما تتأثر النتايج المباشرة ولا ربط الأجهزة. قواعده في docs/requests-firestore.rules */
+const base=()=>{let o='';try{o=localStorage.getItem('padel-fb-base')||''}catch(_){}return o?o.replace(/t\/$/,'q/'):'https://firestore.googleapis.com/v1/projects/nuqta-requests/databases/(default)/documents/q/'};
+const hex16=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');
+return{base,hex16,boxNew,seal,open,Q,LV,TX,ok,score,level,encode,decode,cleanName,message,at}})();
 if(typeof module!=='undefined'&&module.exports)module.exports=LVQ;
