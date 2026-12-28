@@ -1058,7 +1058,7 @@ function rOrg(){if(orgPage==='reg')return regPage();if(orgPage==='tpl')return tp
   const lt=postTour(),fin=lt&&(lt.finishedAt||lt.created),recent=lt&&(ppSid===lt.id||Date.now()-fin<36*3600e3),I=ident();
   const row=(k,l,sub,dis)=>`<button class="rw orow" data-org="${k}" ${dis?'disabled':''}><span class="gr">${l}${sub?`<div class="sm">${sub}</div>`:''}</span><span class="chev">‹</span></button>`;
   const before=inTour(()=>{const at=active(),sch=at&&isT(at)?at:null,RL=(grp().reg&&grp().reg.list)||[],cap=regCap(),inn=RL.slice(0,cap),nv=vouchers().filter(v=>v.ok).length;
-  return `<div class="sh"><span>قبل البطولة</span></div><div class="grp">${row('reg','التسجيل والدفع',RL.length?`${inn.length} من ${cap} مسجلين · ${inn.filter(e=>e.paid||e.free).length} دفعوا${RL.length>cap?` · ${RL.length-cap} انتظار`:''}`:'قائمة المسجلين والدفع والانتظار')}${row('announce','إعلان بطولة','التاريخ والوقت والمكان بالضغط')}${row('seats','باقي مقاعد','ستوري بعدد المقاعد أو بدونه، و«اكتمل العدد»')}${row('tmrw','بكرة نلعب','ستوري قبل البطولة بيوم، بالوقت والمكان')}${row('sched','جدول المباريات',sch?'صورة لكل لاعب، وصورة كاملة للقروب':'يشتغل بعد ما تولّد جدول البطولة',!sch)}${row('tpl','الرسائل الجاهزة','الدعوة، الدفع، القوانين، أسئلة المستوى')}${row('vouch','المقاعد المجانية',nv?`${nv} ${nv===1?'لاعب عنده':'لاعبين عندهم'} مقعد مجاني`:'للثاني والثالث، صالحة 4 بطولات')}</div>`;});
+  return `<div class="sh"><span>قبل البطولة</span></div><div class="grp">${row('reg','التسجيل والدفع',lqList().length?`${lqList().length===1?'طلب جديد':lqList().length===2?'طلبين جديدة':lqList().length+' طلبات جديدة'} · ${inn.length} من ${cap} مسجلين`:RL.length?`${inn.length} من ${cap} مسجلين · ${inn.filter(e=>e.paid||e.free).length} دفعوا${RL.length>cap?` · ${RL.length-cap} انتظار`:''}`:'قائمة المسجلين والدفع والانتظار')}${row('announce','إعلان بطولة','التاريخ والوقت والمكان بالضغط')}${row('seats','باقي مقاعد','ستوري بعدد المقاعد أو بدونه، و«اكتمل العدد»')}${row('tmrw','بكرة نلعب','ستوري قبل البطولة بيوم، بالوقت والمكان')}${row('sched','جدول المباريات',sch?'صورة لكل لاعب، وصورة كاملة للقروب':'يشتغل بعد ما تولّد جدول البطولة',!sch)}${row('tpl','الرسائل الجاهزة','الدعوة، الدفع، القوانين، أسئلة المستوى')}${row('vouch','المقاعد المجانية',nv?`${nv} ${nv===1?'لاعب عنده':'لاعبين عندهم'} مقعد مجاني`:'للثاني والثالث، صالحة 4 بطولات')}</div>`;});
   const PK=pKind(),TK=PK==='tour',both=lastDone('tour')&&lastDone('friendly');
   const after=`<div class="sh"><span>بعد ${TK?'البطولة':'اللعب'}${lt?' · '+esc(TK?lt.name||'بطولة':fmtDate(sDay(lt),{day:'numeric',month:'long'})):''}</span>${lt&&sessions.filter(s=>s.done&&TK===isT(s)).length>1?`<button data-org="pick">${TK?'بطولة ثانية':'جلسة ثانية'}</button>`:''}</div>`+(both?`<div class="seg two wide kseg" style="margin-bottom:10px">${[['tour','بطولة'],['friendly','لعب حبي']].map(([k,l])=>`<button data-ppk="${k}" aria-pressed="${PK===k}">${l}</button>`).join('')}</div>`:'')+(lt?`<div class="grp">${row('all',TK?'صور البطولة':'صور الجلسة','ارفع صورك مرة، والتصاميم تتعبى من النتايج')}</div>`:'<div class="grp"><div class="pend">تظهر هنا بعد ما تنهي أول بطولة أو جلسة، وتتعبى تلقائياً من نتايجها.</div></div>');
   const set=`<div class="sh"><span>الإعدادات</span></div><div class="grp">${row('ident','الهوية',[I.name,I.handle,I.wa].filter(Boolean).map(x=>'<bdi>'+esc(x)+'</bdi>').join(' · '))}${row('roster','اللاعبين',`${roster.length} لاعبين في ${esc(grp().name)}`)}${row('groups','الجماعات',`${groups.length} ${groups.length===1?'جماعة':'جماعات'}`)}${db?'':DEMO?row('demox','الخروج من وضع التجربة','ترجع لبياناتك الحقيقية'):row('demo','وضع التجربة','جرّب المزايا أو اشرحها لأحد ببيانات وهمية، بدون ما تلمس بياناتك')}</div>
@@ -1319,7 +1319,7 @@ const TPLN={invite:'الدعوة',pay:'طلب الدفع',rules:'القواني�
 const tpls=()=>Object.assign({},TPL0,grp().tpl||{});
 function fillTpl(t,id){const P=PP||(PP=ppLoad()),I=ident(),d=ppDate(P.date);let dl='';
   if(P.date){const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(P.date);if(m){const x=new Date(+m[1],m[2]-1,+m[3]-3);dl=x.toLocaleDateString('ar-SA-u-nu-latn-ca-gregory',{weekday:'long'})+' 4 العصر'}}
-  const v={'الاسم':id?(roster.find(p=>p.id===id)||{}).name||'':'','العنوان':P.title||'البطولة','اليوم':d?`${d.wd} ${d.day} ${d.month}`:'','الوقت':P.time||'','المكان':P.venue||'','الرسوم':P.fee||'','الجائزة':P.prize||'','المستوى':P.level||'','العدد':P.players||'','النظام':P.fmt||'أمريكانو','رابط_التقييم':LVURL,'رقم_الدفع':I.pay||'[رقم الدفع]','رقم_التسجيل':I.wa||'[رقم الواتساب]','آخر_موعد':dl||'قبل البطولة بثلاث أيام'};
+  const v={'الاسم':id?(roster.find(p=>p.id===id)||{}).name||'':'','العنوان':P.title||'البطولة','اليوم':d?`${d.wd} ${d.day} ${d.month}`:'','الوقت':P.time||'','المكان':P.venue||'','الرسوم':P.fee||'','الجائزة':P.prize||'','المستوى':P.level||'','العدد':P.players||'','النظام':P.fmt||'أمريكانو','رابط_التقييم':lvUrl(),'رقم_الدفع':I.pay||'[رقم الدفع]','رقم_التسجيل':I.wa||'[رقم الواتساب]','آخر_موعد':dl||'قبل البطولة بثلاث أيام'};
   return t.replace(/\{([^}]+)\}/g,(m,k)=>v[k]!=null?v[k]:m).replace(/هلا  /g,'هلا ').replace(/قبل قبل /g,'قبل ').replace(/ +\n/g,'\n')}
 /* court prices per court by booking minutes */
 function courtPrice(venue,mins){const v=venue||'',t=/داخ/.test(v)&&/رك/.test(v)?[170,220,280]:/رك/.test(v)?[70,100,120]:/ألترا|الترا/.test(v)?[125,150,200]:/G|جي/.test(v)?[60,90,120]:[70,100,120];return mins<=60?t[0]:mins<=90?t[1]:t[2]}
@@ -1338,7 +1338,7 @@ function regPage(){const R=regOf(),cap=regCap(),P=PP||(PP=ppLoad()),d=ppDate(P.d
   <div class="stats"><div class="stat"><b>${inn.length}/${cap}</b><span>مسجلين</span></div><div class="stat"><b>${paid}</b><span>دفعوا</span></div><div class="stat"><b>${wait.length}</b><span>انتظار</span></div></div>
   <div class="sh"><span>المقاعد</span></div><div class="balls" role="img" aria-label="دفعوا ${paid} من ${cap}">${Array.from({length:cap},(_,i)=>`<i${i<paid?' class="on"':''}></i>`).join('')}</div><div class="grp">${inn.map(rowE).join('')||'<div class="pend">اضغط على أسماء اللي يسجلون تحت، بترتيب تسجيلهم.</div>'}</div>
   ${wait.length?`<div class="sh"><span>قائمة الانتظار</span></div><div class="grp">${wait.map((e,i)=>rowE(e,cap+i)).join('')}</div><p class="foot">إذا أحد من المقاعد انشال، أول واحد في الانتظار يطلع مكانه تلقائياً.</p>`:''}
-  <div class="sh"><span>أسئلة المستوى</span></div><div class="grp"><button class="rw orow" id="lvpaste"><span class="gr">الصق رسالة لاعب<div class="sm">يطلع مستواه وتنحفظ إجاباته في ملفه</div></span><span class="chev">‹</span></button><button class="rw orow" id="lvlink"><span class="gr">انسخ رابط الأسئلة</span></button></div>
+  <div class="sh"><span>أسئلة المستوى</span></div>${lqHTML()}<div class="grp">${lvBox()?'':`<button class="rw orow" id="lvon"><span class="gr">شغّل استقبال الطلبات<div class="sm">اللاعب يضغط «أرسل»، ويطلع لك طلبه هنا بدون نسخ ولصق</div></span><span class="chev">‹</span></button>`}<button class="rw orow" id="lvpaste"><span class="gr">الصق رسالة لاعب<div class="sm">يطلع مستواه وتنحفظ إجاباته في ملفه</div></span><span class="chev">‹</span></button><button class="rw orow" id="lvlink"><span class="gr">انسخ رابط الأسئلة</span></button></div>
   <div class="sh"><span>سجّل لاعب</span></div><div class="chips ngrid">${avail.map(p=>`<button class="chip" data-rgadd="${esc(p.id)}">${esc(p.name)}</button>`).join('')}${addOpen?`<form class="addf" id="rgaddf"><input id="rgnew" placeholder="اسم اللاعب" maxlength="30" aria-label="اسم اللاعب" enterkeyhint="done"><button>أضف</button></form>`:'<button class="chip nadd" id="rgaddtile">+ لاعب جديد</button>'}</div>
   <div style="margin-top:22px"><button class="btn pri" id="rggo" ${inn.length>=4?'':'disabled'}>ولّد جدول البطولة بالمسجلين (${inn.length})</button>
   ${inn.length-paid>0&&inn.length>=4?`<p class="foot" style="text-align:center">${inn.length-paid} ما دفعوا للحين.</p>`:''}
@@ -1371,7 +1371,7 @@ function moneyPage(){const s=postTour();if(!s){orgPage=null;return rOrg()}const 
   <p class="foot">الدخل = اللي دفعوا × الرسوم. المقاعد المجانية ما تدخل في الدخل. سعر الملاعب محسوب من المكان ومدة الحجز.</p>`}
 /* ---------- أسئلة المستوى: رسالة اللاعب ← مستواه + ملف اللعب (اليد والجهة) ---------- */
 const LVH={R:'اليمين',L:'اليسار'},LVS={R:'اليمين',L:'اليسار',B:'الثنتين'};
-let lvIn=null; // {a,name,pid} الرسالة المفتوحة قبل الحفظ
+let lvIn=null; // {a,name,pid,rq} الرسالة أو الطلب المفتوح قبل الحفظ
 const lvKey=n=>String(n||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
 function lvMatch(name){const k=lvKey(name),f=k.split(' ')[0];if(!k)return[];const x=roster.filter(p=>lvKey(p.name)===k);return x.concat(roster.filter(p=>!x.includes(p)&&lvKey(p.name).split(' ')[0]===f))}
 const lvAns=a=>`<div class="grp">${LVQ.Q.map((q,i)=>`<div class="rw lva"><span class="gr sm">${q.l}</span><b>${q.o[a[i]-1]}</b></div>`).join('')}</div>`;
@@ -1382,26 +1382,52 @@ function lvPasteSheet(t,bad){openSheet(`<h4>رسالة اللاعب</h4><p>ان�
 function lvRead(t){const r=LVQ.decode(t);if(!r){lvPasteSheet(t,true);return}const m=lvMatch(r.name);lvIn=Object.assign(r,{pid:m[0]&&lvKey(m[0].name)===lvKey(r.name)?m[0].id:''});lvSheet()}
 function lvSheet(){const r=lvIn;if(!r)return;const M=lvMatch(r.name),on=regOf().list.some(x=>x.id===r.pid),p=roster.find(x=>x.id===r.pid);
   const bs=[['lvreg','احفظ وسجّله في البطولة'],['lvsave','احفظ في ملفه بس']];if(on)bs.splice(0,2,['lvsave','احفظ في ملفه']);
+  if(r.rq)bs.push(['lqdel','احذف الطلب']);
   openSheet(`<h4>${esc(r.name||'لاعب')}</h4>${lvHead(r.a)}
   ${M.length?`<div class="sh"><span>مين هذا عندك؟</span></div><div class="chips ngrid">${M.map(x=>`<button class="chip" data-lvp="${esc(x.id)}" aria-pressed="${x.id===r.pid}">${esc(x.name)}</button>`).join('')}<button class="chip" data-lvp="" aria-pressed="${!r.pid}">لاعب جديد</button></div>`:'<p class="foot">ينضاف كلاعب جديد.</p>'}
   ${p&&p.lv&&LVQ.ok(p.lv.a)?`<p class="foot">مستواه المحفوظ: <bdi>${LVQ.level(p.lv.a)}</bdi> (${fmtDate(p.lv.at,{day:'numeric',month:'long'})}). الجديد يحل مكانه.</p>`:''}
-  <div style="margin-top:14px">${bs.map((b,i)=>`<button class="btn ${i?'sec':'pri'}" id="${b[0]}">${b[1]}</button>`).join('')}</div>
+  <div style="margin-top:14px">${bs.map((b,i)=>`<button class="btn ${b[0]==='lqdel'?'dng':i?'sec':'pri'}" id="${b[0]}">${b[1]}</button>`).join('')}</div>
   <div class="sh"><span>إجاباته</span></div>${lvAns(r.a)}<div style="margin-top:12px"><button class="btn sec" data-close="1">إلغاء</button></div>`)}
 async function lvSave(reg){const r=lvIn;if(!r)return;lvIn=null;let p=roster.find(x=>x.id===r.pid);if(!p){p={id:'p'+uid(),name:r.name||'لاعب جديد'};roster.push(p);grp().roster=roster}
   p.lv={a:r.a,at:Date.now()};p.hand='RL'[LVQ.at(r.a,'hand')-1];p.side='RLB'[LVQ.at(r.a,'side')-1];
   if(reg){const R=regOf();if(!R.list.some(x=>x.id===p.id))R.list.push({id:p.id,paid:0,at:Date.now(),free:null})}
-  closeSheet();await saveGroups();render();toast(reg?`انحفظ ${p.name} وتسجل`:`انحفظ ملف ${p.name}`)}
+  if(r.rq)lqDone(r);closeSheet();await saveGroups();render();toast(reg?`انحفظ ${p.name} وتسجل`:`انحفظ ملف ${p.name}`)}
 /* ملف اللعب داخل صفحة اللاعب: يتعبى من الأسئلة، ويتعدل بالضغط */
 function lvProf(id){const p=roster.find(x=>x.id===id);if(GUEST||!p)return '';const seg=(k,O,v)=>`<div class="seg" role="group">${Object.entries(O).map(([x,l])=>`<button data-lvset="${k}" data-v="${x}" data-pid="${esc(id)}" aria-pressed="${v===x}">${l}</button>`).join('')}</div>`,lv=p.lv&&LVQ.ok(p.lv.a)?p.lv:null;
   return `<div class="sh"><span>ملف اللعب</span></div><div class="grp"><div class="rw"><span class="gr">اليد</span>${seg('hand',LVH,p.hand)}</div><div class="rw"><span class="gr">الجهة</span>${seg('side',LVS,p.side)}</div>
   ${lv?`<button class="rw orow" data-lvsee="${esc(id)}"><span class="gr">المستوى<div class="sm">من إجاباته، ${fmtDate(lv.at,{day:'numeric',month:'long'})}</div></span><b><bdi>${LVQ.level(lv.a)}</bdi></b><span class="chev">‹</span></button>`:''}</div>`}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(b.id==='lvlink'){copyAny(LVURL,'انسخ الرابط',b);return}
+  if(b.id==='lvlink'){copyAny(lvUrl(),'انسخ الرابط',b);return}
+  if(b.id==='lvon'){btnBusy(b,'يجهز…');try{await lvBoxNew();render();toast('اشتغل. انسخ الرابط الجديد وأرسله للاعبين')}catch(err){render();toast('ما اشتغل، تأكد من النت وجرّب مرة ثانية')}return}
+  if(d.lqsee){const r=LQ.find(x=>x.id===d.lqsee);if(r)lqOpen(r);return}
+  if(d.lqreg){const r=LQ.find(x=>x.id===d.lqreg);if(!r)return;lqOpen(r,true);if(!lvIn.pid&&lvMatch(r.name).length){lvSheet();return}await lvSave(true);return} // اسم يشبه لاعب عنده: يختار بنفسه
+  if(b.id==='lqdel'){const r=lvIn;if(!r)return;lvIn=null;lqDone(r);closeSheet();await saveGroups();render();toast('انحذف الطلب');return}
   if(b.id==='lvpaste'){let t='';try{t=await navigator.clipboard.readText()}catch(err){}if(LVQ.decode(t))lvRead(t);else lvPasteSheet('');return}
   if(b.id==='lvreg'||b.id==='lvsave'){await lvSave(b.id==='lvreg');return}
   if(d.lvp!=null){if(lvIn){lvIn.pid=d.lvp;lvSheet()}return}
   if(d.lvset){const p=roster.find(x=>x.id===d.pid);if(!p)return;p[d.lvset]=p[d.lvset]===d.v?'':d.v;await saveGroups();profile(p.id);return}
   if(d.lvsee){const p=roster.find(x=>x.id===d.lvsee);if(p&&p.lv)openSheet(`<h4>${esc(p.name)}</h4>${lvHead(p.lv.a)}<div class="sh"><span>إجاباته</span></div>${lvAns(p.lv.a)}<div style="margin-top:12px"><button class="btn sec" data-close="1">تم</button></div>`)}});
+/* ---------- طلبات اللاعبين من صفحة الأسئلة ----------
+   v/{b}: مفتاح التشفير العام وكود الصندوق، محمي من التعديل بنفس قاعدة رابط العرض (h لسر ما ينحفظ، فما يتغير أبدًا).
+   t/{q}: الصندوق، خانة g.r… لكل لاعب. المفتاح السري g.lvb.key ينحفظ مع الجماعة، فيوصل لأجهزة المنظّم المربوطة.
+   الطلب يبقى في الصندوق لين يتسجل أو ينحذف (g.lvd يتذكره)، وينمسح من النت بعد نص دقيقة عشان «تراجع» يرجعه. */
+let LQ=DEMO?[{id:'r1',name:'سلمان',a:[4,4,1,2,3,3,3,3,3,1,2],t:1},{id:'r2',name:'أبو ذر',a:[5,5,2,3,4,4,4,4,3,2,3],t:2}]:[],lqBusy=false,lqNew=null;
+const lvHome=()=>tourG()||grp(),lvBox=()=>{const g=groups.length&&lvHome();return DEMO?{b:''}:g&&g.lvb&&g.lvb.key?g.lvb:null};
+const lvUrl=()=>{const x=lvBox();return LVURL+(x&&x.b?'?b='+x.b:'')};
+const lqKey=r=>r.id+'.'+r.t,lqGone=g=>new Set(((g&&g.lvd)||[]).map(x=>x.k)),lqList=()=>{const s=lqGone(groups.length&&lvHome());return LQ.filter(r=>!s.has(lqKey(r)))};
+function lqDone(r){const g=lvHome();g.lvd=((g.lvd)||[]).concat({k:r.rq,at:Date.now()}).slice(-200)}
+function lqOpen(r,quiet){const m=lvMatch(r.name);lvIn={a:r.a,name:r.name,rq:lqKey(r),pid:m[0]&&lvKey(m[0].name)===lvKey(r.name)?m[0].id:''};if(!quiet)lvSheet()}
+function lqHTML(){const L=lqList();return L.length?`<div class="grp lqs">${L.map(r=>`<div class="rw"><button class="gr lqn" data-lqsee="${esc(r.id)}"><b>${esc(r.name)}</b><span class="sm">المستوى <bdi>${LVQ.level(r.a)}</bdi> · يده ${LVH['RL'[LVQ.at(r.a,'hand')-1]]} · جهته ${LVS['RLB'[LVQ.at(r.a,'side')-1]]}</span></button><button class="paid on" data-lqreg="${esc(r.id)}">سجّله</button><button class="rgx" data-lqsee="${esc(r.id)}" aria-label="تفاصيل طلب ${esc(r.name)}">‹</button></div>`).join('')}</div><p class="foot" style="margin-bottom:10px">الطلب ما يحجز مقعد. اضغط على الاسم لإجاباته أو لحذفه.</p>`:''}
+async function lvBoxNew(){const g=lvHome(),k=await LVQ.boxNew(),mk=async(p,f)=>{for(let i=0;i<5;i++){const c=String(Math.floor(1e5+Math.random()*9e5)),r=await fetch(FSR()+p+c+'?'+Object.keys(f).map(x=>'updateMask.fieldPaths='+x).join('&')+'&currentDocument.exists=false',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:f})});if(r.ok)return c;if(![400,403,409].includes(r.status))break}throw new Error('box')};
+  const q=await mk('t/',{s:fsStr('')}),b=await mk('v/',{s:fsStr(JSON.stringify({gone:1,box:{k:k.pub,q}})),d:fsStr('{}'),t:fsStr(Date.now()),h:fsStr(await sha(rnd(16)))});g.lvb={b,q,key:k.key};await saveGroups()}
+async function lqTick(){if(GUEST||DEMO||lqBusy||!SYB()||document.visibilityState!=='visible'||!groups.length)return;const g=lvHome(),x=lvBox();if(!x)return;lqBusy=true;
+  try{const doc=await fsGet(x.q),F=Object.entries((doc&&doc.g)||{}).filter(([f,v])=>/^r[0-9a-f]{16}$/.test(f)&&v).slice(0,200),N=(await Promise.all(F.map(([f,v])=>LVQ.open(x.key,f,v)))).filter(Boolean).sort((a,b)=>a.t-b.t).slice(0,60);
+    const old=new Set(((lvHome()||{}).lvd||[]).filter(d=>Date.now()-d.at>3e4).map(d=>d.k)),del=N.filter(r=>old.has(lqKey(r))).map(r=>r.id);
+    const was=JSON.stringify(lqList()),seen=lqNew;LQ=N.filter(r=>!del.includes(r.id));const L=lqList();lqNew=new Set(L.map(lqKey));
+    if(JSON.stringify(L)!==was)safeRender();const nw=L.filter(r=>!seen||!seen.has(lqKey(r)));if(nw.length)toast(nw.length===1?`طلب تسجيل جديد: ${nw[0].name}`:`عندك ${nw.length} طلبات تسجيل جديدة`);
+    if(del.length)await fsPatch(x.q,{},del.map(i=>'g.'+i))}catch(e){}
+  lqBusy=false}
+if(!GUEST&&!DEMO){setInterval(lqTick,15000);setTimeout(lqTick,1500);document.addEventListener('visibilitychange',lqTick);addEventListener('online',lqTick)}
 document.addEventListener('submit',e=>{if(e.target.id==='lvf'){e.preventDefault();lvRead(e.target.t.value)}});
 function vouchSheet(){const V=vouchers().filter(v=>v.ok);
   openSheet(`<h4>المقاعد المجانية</h4><p>للثاني، وللثالث إذا كانت البطولة 12 لاعب وأكثر. صالحة 4 بطولات.</p>
@@ -2117,7 +2143,7 @@ if(!inClaude){
 }
 /* واجهة صغيرة لملف app-ux.js (الشكل والتجربة بس) */
 window.APP={fmtSheet,get fmtName(){if(!groups.length||isTourG(grp()))return '';const f=fmtOf(Object.assign({},cfg,grp().fmt||{}));return f.mode==='fixed'?'فرق ثابتة':f.fmt==='mex'?'مكسيكانو':'أمريكانو'},get tab(){return tab},get orgPage(){return orgPage},get db(){return db},DEMO,GUEST,get JOINED(){return !!JOIN},get ACCT(){return !!AC},acSheet,get SYNC(){return !!SYB()},joinSheet,syLeave,render,openSheet,closeSheet,toast,identSheet,rosterSheet,groupSheet,setDemo,backup,
-  get unpaid(){try{const g=farTour()||grp(),L=(g&&g.reg&&g.reg.list)||[];return L.slice(0,regCap()).filter(e=>!(e.paid||e.free)).length}catch(e){return 0}},
+  get unpaid(){try{const g=farTour()||grp(),L=(g&&g.reg&&g.reg.list)||[];return L.slice(0,regCap()).filter(e=>!(e.paid||e.free)).length+lqList().length}catch(e){return 0}},
   go(t,op){if(t==='org'&&op)toTour();tab=t;if(op!==undefined)orgPage=op;render();window.scrollTo(0,0)},
   // للحركات (motion.js): قراءة بس
   mot(){if(!groups.length)return null;const a=active(),s=a||sessions[0];if(!s)return{sid:null,gid};const {arr,eq}=rankFor(s),u=arr[0]&&arr[0].team?'w':eq?'p':'a';

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { src } from './load.mjs';
 
-const box = { module: { exports: {} } };
+const box = { module: { exports: {} }, crypto: globalThis.crypto, btoa, atob, TextEncoder, TextDecoder, Uint8Array };
 vm.runInNewContext(src('levelq.js'), box);
 const L = box.module.exports;
 const beginner = [1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1], club = [4, 4, 1, 2, 3, 3, 3, 3, 3, 1, 2], strong = [5, 5, 2, 3, 4, 4, 4, 4, 3, 2, 3];
@@ -43,4 +43,16 @@ test('صفحة اللاعب: ملفاتها موجودة في sw.js وبدون �
   for (const f of ['level.html', ...[...h.matchAll(/(?:script src|rel="stylesheet" href)="([^"]+)"/g)].map(m => m[1])]) assert.ok(src('sw.js').includes(`'${f}'`), f);
   assert.ok(!/<script(?! src)|<style| style=| on\w+=/.test(h + src('level.js').replace(/on\w+=function/g, '')));
   assert.match(src('sw.js'), /level\.html'\s*:\s*'index\.html'/);
+});
+
+test('الطلب المشفر: يفتحه مفتاح المنظّم بس، وأي تغيير فيه أو في خانته يرجع null', async () => {
+  const k = await L.boxNew(), other = await L.boxNew(), id = 'r0123456789abcdef', x = await L.seal(k.pub, id, { name: 'لاعب <b>', a: club, t: 5 });
+  assert.ok(!x.includes('لاعب') && x.length < 1500);
+  const r = await L.open(k.key, id, x);
+  assert.deepEqual({ ...r, a: [...r.a] }, { id, name: 'لاعب b', a: club, t: 5 });
+  assert.equal(await L.open(other.key, id, x), null);
+  assert.equal(await L.open(k.key, 'r0123456789abcdee', x), null);
+  for (const bad of ['', 'v1.a.b.c', x.slice(0, -6) + 'AAAA==', 'x'.repeat(9999), null]) assert.equal(await L.open(k.key, id, bad), null);
+  assert.equal(await L.open(k.key, id, await L.seal(k.pub, id, { name: '', a: club, t: 5 })), null);
+  assert.equal(await L.open(k.key, id, await L.seal(k.pub, id, { name: 'لاعب', a: [9, ...club.slice(1)], t: 5 })), null);
 });

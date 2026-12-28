@@ -30,5 +30,18 @@ function decode(t){t=latin(t);const m=/NQ1[-–—\s]*(\d{11})(\d)(?!\d)/i.exec(
  const n=/الاسم\s*:\s*([^\n]+)/.exec(t);return{a,name:n?cleanName(n[1]):''}}
 const cleanName=n=>String(n||'').replace(/[<>"`&]/g,'').replace(/\s+/g,' ').trim().slice(0,30);
 const message=(name,a)=>`الاسم: ${cleanName(name)}\nالمستوى: \u2066${level(a)}\u2069\nالرمز: \u2066${encode(a)}\u2069`;
-return{Q,LV,TX,ok,score,level,encode,decode,cleanName,message,at}})();
+/* الإرسال المباشر: الطلب يتشفر في جوال اللاعب بمفتاح المنظّم العام (ECDH P-256 + AES-GCM). اللي يفتح الصندوق من النت يشوف نص مشفر، والمفتاح السري في أجهزة المنظّم بس */
+const E={name:'ECDH',namedCurve:'P-256'},b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),ub=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const boxKey=async(priv,pub,eph)=>{const z=new Uint8Array(await crypto.subtle.deriveBits({name:'ECDH',public:pub},priv,256)),m=new Uint8Array(z.length+eph.length);m.set(z);m.set(eph,z.length);return crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',m),'AES-GCM',false,['encrypt','decrypt'])};
+const boxNew=async()=>{const k=await crypto.subtle.generateKey(E,true,['deriveBits']);return{pub:b64(await crypto.subtle.exportKey('raw',k.publicKey)),key:b64(await crypto.subtle.exportKey('pkcs8',k.privateKey))}};
+/* id = خانة الطلب في الصندوق، وتدخل في التشفير عشان ما تنفع نسخة منه في خانة ثانية */
+async function seal(pub,id,r){const k=await crypto.subtle.generateKey(E,true,['deriveBits']),eph=new Uint8Array(await crypto.subtle.exportKey('raw',k.publicKey)),iv=crypto.getRandomValues(new Uint8Array(12)),te=new TextEncoder();
+ const key=await boxKey(k.privateKey,await crypto.subtle.importKey('raw',ub(pub),E,false,[]),eph);
+ return'v1.'+b64(eph)+'.'+b64(iv)+'.'+b64(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:te.encode(id)},key,te.encode(JSON.stringify({n:cleanName(r.name),a:r.a.join(''),t:r.t}))))}
+/* يرجع {id,name,a,t} أو null لأي شي خربان أو مو من صفحتنا */
+async function open(key,id,txt){try{if(typeof txt!=='string'||txt.length>1500)return null;const[v,e,iv,c]=txt.split('.');if(v!=='v1')return null;const eph=ub(e);
+ const k=await boxKey(await crypto.subtle.importKey('pkcs8',ub(key),E,false,['deriveBits']),await crypto.subtle.importKey('raw',eph,E,false,[]),eph);
+ const o=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(iv),additionalData:new TextEncoder().encode(id)},k,ub(c)))),a=/^\d{11}$/.test(o.a)?[...o.a].map(Number):null,name=cleanName(o.n);
+ return ok(a)&&name&&Number.isFinite(o.t)?{id,name,a,t:o.t}:null}catch(_){return null}}
+return{boxNew,seal,open,Q,LV,TX,ok,score,level,encode,decode,cleanName,message,at}})();
 if(typeof module!=='undefined'&&module.exports)module.exports=LVQ;
