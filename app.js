@@ -662,6 +662,32 @@ const mKey=x=>x.ri+'_'+x.mi;
 function bestDuos(s){const rk={};rankFor(s).arr.forEach((o,i)=>(o.team||[o.id]).forEach(id=>{rk[id]=i}));const M={};
   closeMatches(s).filter(x=>x.d>0).forEach(x=>{const ti=x.sc[0]>x.sc[1]?0:1,t=x.m[ti],k=t.map(id=>pn(s,x.ri,id)).sort().join('+'),v=Object.assign({ti,t,r:t.reduce((a,id)=>a+(rk[id]||0),0)},x);if(!M[k]||v.d>M[k].d)M[k]=v});
   return Object.values(M).sort((a,b)=>b.d-a.d||Math.max(...b.sc)-Math.max(...a.sc)||a.r-b.r)}
+/* ستوري المقاعد: كم باقي ينحسب من التسجيل، وتعديلك باليد يبقى لين يتغير التسجيل أو العدد أو التاريخ */
+const SEAT_MAX=60;
+function seatsSync(){const P=PP||(PP=ppLoad()),cap=regCap(),n=((grp().reg&&grp().reg.list)||[]).length,k=[P.date,cap,n].join('|');if(P.leftK!==k){P.leftK=k;P.left=String(Math.max(0,cap-n));ppSave()}}
+const seatsN=P=>Math.max(0,parseInt(P.left)||0);
+const seatsTxt=n=>n===1?'مقعد واحد':n===2?'مقعدين':n<=10?n+' مقاعد':n+' مقعد';
+/* على الملعب بالمتر من نص الشبكة: [x,y,دايرة؟]. صفر = أربع كور، وبدون عدد = كورتين ودايرتين، وبعدد = كورتين بس والدواير صف فوق العنوان */
+const seatsSpots=n=>[[-2.5,-3],[2.5,3],[2.5,-3],[-2.5,3]].slice(0,n?2:4).map(([x,y],i)=>[x,y,n==null&&i>1]);
+/* صف واحد من اليمين، دايرة لكل مقعد، ويصغر إذا زاد العدد عن 12. فوق 20 يكفي الرقم */
+const seatsRow=(n,w)=>{const p=Math.min(78,w/n);return n>20?[]:Array.from({length:n},(_,i)=>[p*(i+1/3),p/3])};
+/* حبيبات خفيفة للأرضية والكورة، ثابتة بكل رسمة. بدون filter لأن كانفس سفاري ما يدعمه */
+function seatsGrain(rgb,amt,cell){const M=seatsGrain.m=seatsGrain.m||{},id=rgb+'';if(M[id])return M[id];const k=256,c=document.createElement('canvas');c.width=c.height=k;const g=c.getContext('2d'),d=g.createImageData(k,k);let q=9;for(let i=0;i<k*k;i++){q=q*48271%2147483647;const v=q/2147483647;d.data.set([...rgb,v*v*amt*255],i*4)}g.putImageData(d,0,0);const o=document.createElement('canvas');o.width=o.height=k*cell;const h=o.getContext('2d');h.imageSmoothingQuality='high';h.drawImage(c,0,0,k*cell,k*cell);return M[id]=o}
+function seatsRing(g,x,y,r,lw){const u=2*Math.PI*r/10;g.fillStyle='rgba(205,235,75,.14)';g.beginPath();g.arc(x,y,r,0,7);g.fill();g.strokeStyle='#CDEB4B';g.lineWidth=lw;g.lineCap='round';g.setLineDash([u*.555,u*.445]);g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.stroke();g.setLineDash([])}
+function seatsArt(g,W,H,n){const m=88,INK='#10263B',SAND='#F6F1E7',LIME='#CDEB4B',at=f=>{g.save();g.translate(545,770);g.rotate(-14*Math.PI/180);f();g.restore()},L=seatsSpots(n);
+  const soft=(x,y,R,a)=>{const q=g.createRadialGradient(x,y,R*.55,x,y,R*1.3);q.addColorStop(0,`rgba(4,16,28,${a})`);q.addColorStop(1,'rgba(4,16,28,0)');g.fillStyle=q;g.beginPath();g.arc(x,y,R*1.3,0,7);g.fill()};
+  const line=d=>{g.beginPath();d.forEach(([a,b,c,e])=>{g.moveTo(a*m,b*m);g.lineTo(c*m,e*m)});g.stroke()};
+  at(()=>{g.fillStyle='#0F3553';g.fillRect(-10*m,-15*m,20*m,30*m);g.fillStyle='#1D6E9F';g.fillRect(-5*m,-10*m,10*m,20*m);g.fillStyle=g.createPattern(seatsGrain([0,13,31],.2,1.5),'repeat');g.fillRect(-10*m,-15*m,20*m,30*m);
+    g.strokeStyle=SAND;g.lineWidth=9;line([[-5,-6.95,5,-6.95],[-5,6.95,5,6.95],[0,-7.2,0,7.2]]);g.globalAlpha=.7;g.strokeStyle='#BFE3F5';g.lineWidth=12;g.strokeRect(-5*m,-10*m,10*m,20*m);g.globalAlpha=1;
+    const q=g.createLinearGradient(0,-10,0,64);[[0,0],[.3,.45],[.65,.4],[1,0]].forEach(([o,a])=>q.addColorStop(o,`rgba(4,16,28,${a})`));g.fillStyle=q;g.fillRect(-5.2*m,-10,10.4*m,74);
+    g.fillStyle=SAND;g.fillRect(-5.2*m,-9,10.4*m,18);g.fillStyle='#0B1A29';[-5.2,5.2].forEach(x=>{g.beginPath();g.arc(x*m,0,16,0,7);g.fill()})});
+  const ink=a=>`rgba(16,38,59,${a})`,v=g.createRadialGradient(0,0,0,0,0,.7);v.addColorStop(0,ink(0));v.addColorStop(1,ink(.75));g.save();g.scale(W,H);g.translate(.45,.4);g.fillStyle=v;g.fillRect(-1,-1,2,2);g.restore();
+  const d=g.createLinearGradient(0,0,0,H);[[0,1],[.17,.9],[.27,0],[.56,0],[.665,.97],[1,1]].forEach(([o,a])=>d.addColorStop(o,ink(a)));g.fillStyle=d;g.fillRect(0,0,W,H);
+  const felt=g.createPattern(seatsGrain([64,82,5],.3,1.5),'repeat'),rot=[-25,95,40,10];
+  at(()=>L.forEach(([x,y,ring],i)=>{x*=m;y*=m;
+    if(ring){seatsRing(g,x,y,100,9);return}
+    const b=69;soft(x+b*.55,y+b*.7,b,.5);g.save();g.translate(x,y);const q=g.createRadialGradient(-b*.28,-b*.4,0,-b*.28,-b*.4,b*1.6);q.addColorStop(0,'#EEFF8E');q.addColorStop(.45,LIME);q.addColorStop(1,'#7F9A1E');g.beginPath();g.arc(0,0,b,0,7);g.fillStyle=q;g.fill();g.fillStyle=felt;g.fill();
+    g.rotate(rot[i]*Math.PI/180);g.globalAlpha=.92;g.strokeStyle='#FBFFE6';g.lineWidth=b*.085;g.lineCap='butt';g.beginPath();[-1,1].forEach(k=>{g.moveTo(k*b*.72,-b*.69);g.bezierCurveTo(k*b*.1,-b*.45,k*b*.1,b*.45,k*b*.72,b*.69)});g.stroke();g.restore()}))}
 async function drawPost(type,fmt,o={}){
   try{await Promise.all([document.fonts.load('700 40px "Thmanyah Sans"'),document.fonts.load('400 30px "Thmanyah Sans"')])}catch(e){}
   const P=PP||(PP=ppLoad()),I=ident(),s=o.s,story=fmt==='story',sq=fmt==='square',W=1080,INK='#10263B',SAND='#F6F1E7',LIME='#CDEB4B',sa=a=>`rgba(246,241,231,${a})`;
@@ -710,6 +736,14 @@ async function drawPost(type,fmt,o={}){
   hdr();
   if(I.handle&&!gh)T(I.handle,X,bot,{z:type==='card'&&story?32:24,col:sa(.55),al:'left',dir:'ltr'});
   const done=()=>o.over||o.raw?c:new Promise(r0=>{const r=b=>{if(o.thumb)o.thumb(c);r0(b)};photo?c.toBlob(r,'image/jpeg',.92):/sched|plog/.test(type)?c.toBlob(r,'image/jpeg',.95):c.toBlob(r,'image/png')});
+  /* ---- ستوري المقاعد: «باقي مقاعد» بعدد أو بدون، و«اكتمل العدد» إذا صفر. الكتابة بين 270 و1540 عشان أزرار إنستقرام ما تغطيها ---- */
+  if(type==='seats'){const n=seatsN(P),full=!n,xr=W-68,w0=W-136,d=ppDate(P.date),day=d?`${d.wd} ${d.day} ${d.month}`:'',at=P.tstart?P.tstart+' مساءً':'',ven=(P.venue||'').trim(),J=a=>a.filter(Boolean).join(' · ');
+    seatsArt(g,W,H,full?0:P.leftOn?n:null);if(!full&&P.leftOn)seatsRow(n,w0).forEach(([dx,q])=>seatsRing(g,xr-dx,1117,q,q*.23));
+    g.strokeStyle=SAND;g.lineWidth=5.4;rr(xr-55.3,282.7,52.6,52.6,13);g.stroke();g.fillStyle=SAND;g.fillRect(xr-31.7,280,5.4,58);dot(xr-29,309,16,INK);dot(xr-29,309,10.7,LIME);
+    T(I.name||'نقطة',xr-74,324,{z:44,w:700,max:460,min:28});if(I.handle)T(I.handle,68,319,{z:27,al:'left',dir:'ltr',max:330,min:16});
+    const a=full?'اكتمل':'باقي',b=full?'العدد':P.leftOn?seatsTxt(n):'مقاعد',z=fit(a+' '+b,w0,158,90,700);T(a,xr,1319,{z,w:700});T(b,xr-g.measureText(a+' ').width,1319,{z,w:700,col:LIME});
+    T(full?'بطولة '+day:J([day,at,ven.split('،')[0]]),xr,1464,{z:42,w:700,max:w0,min:26});const l2=full?J([at,ven]):'التسجيل برسالة خاصة على حسابنا';if(l2)T(l2,xr,1530,{z:36,col:sa(.88),max:w0,min:24});
+    return await done()}
   /* وسام الحضور: ملعب صغير ورقم البطولة في نصه */
   const medal=(x,y,w,h,col,n)=>{const H=h*210/178,lw=Math.round(H*.045),cr=H*.2,cx=x+w/2,cy=y+h/2;g.strokeStyle=col;g.lineWidth=lw;rr(x+lw/2,y+lw/2,w-lw,h-lw,H*.09);g.stroke();g.fillStyle=col;g.fillRect(x+lw/2,cy-lw/2,w-lw,lw);
     dot(cx,cy,cr+lw*1.6,INK);dot(cx,cy,cr,col);T(String(n),cx,cy+cr*.4,{z:Math.round(cr*1.1),w:700,col:INK,al:'center'})};
@@ -823,16 +857,6 @@ async function drawPost(type,fmt,o={}){
       if(two){g.strokeStyle=sa(.3);g.lineWidth=3;rr(X+1.5,y+1.5,w1-3,h-3,22);g.stroke();T('المركز الثاني',X+w1-28,y+44,{z:26,col:sa(.6)});T(P.prize2,X+w1-28,y+h-34,{z:32,w:700,max:w1-56,min:18})}}]);
     if(P.players||P.fmt)B.push([40,y=>T([P.players?P.players+' لاعبين فقط':'',P.fmt].filter(Boolean).join(' · '),W/2,y+34,{z:32,w:700,col:sa(.8),al:'center',max:CW})]);
     reg();
-  }else if(type==='seats'){
-    const n=Math.max(0,parseInt(P.left)||0),tot=Math.max(n,parseInt(P.players)||0);
-    kick(P.title||'البطولة القادمة');
-    B.push([story?470:380,y=>{if(n===0){T('اكتمل العدد',W/2,y+(story?260:220),{z:120,w:700,col:LIME,al:'center'});return}
-      T('باقي',W/2,y+80,{z:64,w:700,al:'center'});T(String(n),W/2,y+(story?380:300),{z:story?300:240,w:700,col:LIME,al:'center'});T(n===1?'مقعد واحد بس':n===2?'مقعدين بس':n<=10?'مقاعد بس':'مقعد بس',W/2,y+(story?460:372),{z:48,w:700,al:'center'})}]);
-    if(tot&&tot<=24)B.push([tot>12?104:60,y=>{const r=22,gap=16,per=Math.min(tot,12);for(let i=0;i<tot;i++){const row=Math.floor(i/per),inRow=Math.min(per,tot-row*per),col=i%per,tw=inRow*2*r+(inRow-1)*gap,cx=W/2+tw/2-r-col*(2*r+gap),cy=y+r+row*(2*r+16);
-      const free=i>=tot-n;g.beginPath();g.arc(cx,cy,r,0,7);if(free){g.strokeStyle=LIME;g.lineWidth=4;g.setLineDash([7,6]);g.stroke();g.setLineDash([])}else{g.fillStyle=sa(.85);g.fill()}}}]);
-    const ln=[dt?dt.wd+' '+dt.day+' '+dt.month:'',P.time].filter(Boolean).join(' · ');
-    if(ln||P.venue)B.push([100,y=>{if(ln)T(ln,W/2,y+40,{z:38,w:700,al:'center',max:CW});if(P.venue)T(P.venue,W/2,y+92,{z:30,col:sa(.7),al:'center',max:CW})}]);
-    if(n>0)reg();
   }else if(type==='winner'){
     const a=rankFor(s).arr.filter(x=>x.mp&&!x.out),w=a[0]||{pts:0,avg:0},wdate=fmtDate(sDay(s),{weekday:'long',day:'numeric',month:'long'});
     const kt=isT(s)?'بطل '+(s.name||'البطولة'):'بطل الجلسة · '+fmtDate(sDay(s),{day:'numeric',month:'long'}),rest=[[2,a[1]],[3,a[2]]].filter(x=>x[1]).map(([k,v])=>[k,ename(s,v)]);
@@ -938,7 +962,7 @@ function rOrg(){if(orgPage==='reg')return regPage();if(orgPage==='tpl')return tp
   const lt=postTour(),fin=lt&&(lt.finishedAt||lt.created),recent=lt&&(ppSid===lt.id||Date.now()-fin<36*3600e3),I=ident();
   const row=(k,l,sub,dis)=>`<button class="rw orow" data-org="${k}" ${dis?'disabled':''}><span class="gr">${l}${sub?`<div class="sm">${sub}</div>`:''}</span><span class="chev">‹</span></button>`;
   const before=inTour(()=>{const at=active(),sch=at&&isT(at)?at:null,RL=(grp().reg&&grp().reg.list)||[],cap=regCap(),inn=RL.slice(0,cap),nv=vouchers().filter(v=>v.ok).length;
-  return `<div class="sh"><span>قبل البطولة</span></div><div class="grp">${row('reg','التسجيل والدفع',RL.length?`${inn.length} من ${cap} مسجلين · ${inn.filter(e=>e.paid||e.free).length} دفعوا${RL.length>cap?` · ${RL.length-cap} انتظار`:''}`:'قائمة المسجلين والدفع والانتظار')}${row('announce','إعلان بطولة','التاريخ والوقت والمكان بالضغط')}${row('sched','جدول المباريات',sch?'صورة لكل لاعب، وصورة كاملة للقروب':'يشتغل بعد ما تولّد جدول البطولة',!sch)}${row('tpl','الرسائل الجاهزة','الدعوة، طلب الدفع، القوانين، تأكيد المستوى')}${row('vouch','المقاعد المجانية',nv?`${nv} ${nv===1?'لاعب عنده':'لاعبين عندهم'} مقعد مجاني`:'للثاني والثالث، صالحة 4 بطولات')}</div>`;});
+  return `<div class="sh"><span>قبل البطولة</span></div><div class="grp">${row('reg','التسجيل والدفع',RL.length?`${inn.length} من ${cap} مسجلين · ${inn.filter(e=>e.paid||e.free).length} دفعوا${RL.length>cap?` · ${RL.length-cap} انتظار`:''}`:'قائمة المسجلين والدفع والانتظار')}${row('announce','إعلان بطولة','التاريخ والوقت والمكان بالضغط')}${row('seats','باقي مقاعد','ستوري بعدد المقاعد أو بدونه، و«اكتمل العدد»')}${row('sched','جدول المباريات',sch?'صورة لكل لاعب، وصورة كاملة للقروب':'يشتغل بعد ما تولّد جدول البطولة',!sch)}${row('tpl','الرسائل الجاهزة','الدعوة، طلب الدفع، القوانين، تأكيد المستوى')}${row('vouch','المقاعد المجانية',nv?`${nv} ${nv===1?'لاعب عنده':'لاعبين عندهم'} مقعد مجاني`:'للثاني والثالث، صالحة 4 بطولات')}</div>`;});
   const PK=pKind(),TK=PK==='tour',both=lastDone('tour')&&lastDone('friendly');
   const after=`<div class="sh"><span>بعد ${TK?'البطولة':'اللعب'}${lt?' · '+esc(TK?lt.name||'بطولة':fmtDate(sDay(lt),{day:'numeric',month:'long'})):''}</span>${lt&&sessions.filter(s=>s.done&&TK===isT(s)).length>1?`<button data-org="pick">${TK?'بطولة ثانية':'جلسة ثانية'}</button>`:''}</div>`+(both?`<div class="seg two wide kseg" style="margin-bottom:10px">${[['tour','بطولة'],['friendly','لعب حبي']].map(([k,l])=>`<button data-ppk="${k}" aria-pressed="${PK===k}">${l}</button>`).join('')}</div>`:'')+(lt?`<div class="grp">${row('all',TK?'صور البطولة':'صور الجلسة','ارفع صورك مرة، والتصاميم تتعبى من النتايج')}</div>`:'<div class="grp"><div class="pend">تظهر هنا بعد ما تنهي أول بطولة أو جلسة، وتتعبى تلقائياً من نتايجها.</div></div>');
   const set=`<div class="sh"><span>الإعدادات</span></div><div class="grp">${row('ident','الهوية',[I.name,I.handle,I.wa].filter(Boolean).map(x=>'<bdi>'+esc(x)+'</bdi>').join(' · '))}${row('roster','اللاعبين',`${roster.length} لاعبين في ${esc(grp().name)}`)}${row('groups','الجماعات',`${groups.length} ${groups.length===1?'جماعة':'جماعات'}`)}${db?'':DEMO?row('demox','الخروج من وضع التجربة','ترجع لبياناتك الحقيقية'):row('demo','وضع التجربة','جرّب المزايا أو اشرحها لأحد ببيانات وهمية، بدون ما تلمس بياناتك')}</div>
@@ -970,15 +994,15 @@ function ppCtl(){const el=$('#ppctl');if(!el)return;const t=orgPage,P=PP||(PP=pp
   const chips=(lab,k,opts)=>{const cx=(P.cx&&P.cx[k])||[],all=opts.concat(cx.filter(v=>!opts.some(o=>String(o[0])===v)).map(v=>[v,v]));if(PPADD[k]&&P[k]!=null&&P[k]!==''&&!all.some(o=>String(o[0])===String(P[k])))all.push([String(P[k]),String(P[k])]);
     return `<div class="ppg"><div class="ppl">${lab}</div><div class="pchips">${all.map(([v,l])=>`<button dir="auto" data-ppc="${k}" data-v="${esc(v)}" aria-pressed="${String(P[k])===String(v)}">${esc(l)}</button>`).join('')}${PPADD[k]?`<button class="ppadd" data-ppadd="${k}" aria-label="إضافة ${esc(lab)}">+ إضافة</button>`:''}</div></div>`};
   const sat=ppSats().map(v=>{const d=ppDate(v);return[v,`${d.day} ${d.month}`]}),pl=[8,10,12,14,16,18,20].map(n=>[String(n),String(n)]);
-  const when=`<div class="ppg"><div class="ppl">اليوم</div><label class="ppdate"><input type="date" data-ppk="date" min="${ymdOf(new Date())}" value="${esc(P.date||'')}"><span>${(d=>d?esc(d.wd+' '+d.day+' '+d.month):'اختر اليوم')(ppDate(P.date))}</span></label></div>`+chips('البداية','tstart',PP_START.map(x=>[x,x]))+chips('المدة','tdur',PP_DUR)+chips('المكان','venue',[['رك بادل، الملاعب الخارجية','رك خارجي'],['رك بادل، الملاعب الداخلية','رك داخلي'],['ألترا بادل','ألترا'],['G بادل','G']]);
+  const when=`<div class="ppg"><div class="ppl">اليوم</div><label class="ppdate"><input type="date" data-ppk="date" min="${ymdOf(new Date())}" value="${esc(P.date||'')}"><span>${(d=>d?esc(d.wd+' '+d.day+' '+d.month):'اختر اليوم')(ppDate(P.date))}</span></label></div>`+chips('البداية','tstart',PP_START.map(x=>[x,x]))+(t==='seats'?'':chips('المدة','tdur',PP_DUR))+chips('المكان','venue',[['رك بادل، الملاعب الخارجية','رك خارجي'],['رك بادل، الملاعب الداخلية','رك داخلي'],['ألترا بادل','ألترا'],['G بادل','G']]);
   const fl=(k,l)=>`<label class="rw" style="flex-wrap:wrap"><span class="gr">${l}</span><input class="tin" data-ppk="${k}" style="width:62%" value="${esc(P[k]||'')}" enterkeyhint="done"></label>`;
   const fmtSeg=`<div class="seg two wide" style="margin:14px 0 4px">${[['story','ستوري'],['post','بوست']].concat(AFTER.includes(t)?[['square','مربع']]:[]).map(([k,l])=>`<button data-ppf="${k}" class="${ppF===k?'on':''}" aria-pressed="${ppF===k}">${l}</button>`).join('')}</div>`;
   if(t==='card'){const L=cardIds(s);if(!L.includes(ppPid))ppPid=L[0]}
-  let h=fmtSeg;
+  let h=t==='seats'?'':fmtSeg;
   if(t==='announce')h+=`<div class="grp ppbox">${when}${chips('عدد اللاعبين','players',pl)}${chips('المستوى','level',[['C','C'],['C+','C+'],['B','B'],['مفتوح','مفتوح']])}${chips('الرسوم','fee',[['50 ريال','50'],['75 ريال','75'],['100 ريال','100']])}${chips('جائزة الأول','prize',[['100 ريال','100'],['150 ريال','150'],['200 ريال','200'],['300 ريال','300']])}${chips('الثاني','prize2',[['مشاركة مجانية في بطولة جاية','مشاركة مجانية'],['','بدون']])}${chips('النظام','fmt',[['أمريكانو','أمريكانو'],['مكسيكانو','مكسيكانو']])}</div>
     <details class="ppmore"><summary>تعديل النصوص (اختياري)</summary><div class="grp">${fl('title','العنوان')}${fl('venue','المكان')}${fl('time','الوقت')}${fl('prize','جائزة الأول')}</div></details>`;
-  else if(t==='seats'){const n=parseInt(P.left)||0,tot=parseInt(P.players)||0;h+=`<div class="grp ppbox"><div class="rw"><span class="gr">المقاعد الباقية</span><div class="stp"><b>${n}</b><div class="pill"><button data-ppn="-1" aria-label="أقل" ${n<=0?'disabled':''}>−</button><button data-ppn="1" aria-label="أكثر" ${n>=tot?'disabled':''}>+</button></div></div></div>${chips('عدد اللاعبين','players',pl)}${when}</div>
-    <details class="ppmore"><summary>تعديل النصوص (اختياري)</summary><div class="grp">${fl('title','العنوان')}${fl('venue','المكان')}${fl('time','الوقت')}</div></details>`}
+  else if(t==='seats'){const n=seatsN(P),L=((grp().reg&&grp().reg.list)||[]).length;h+=`<div class="grp" style="margin-top:14px"><div class="rw"><span class="gr">إظهار العدد<div class="sm">${n?P.leftOn?`مكتوب على الصورة: باقي ${seatsTxt(n)}`:'الصورة تقول «باقي مقاعد» بس':'الباقي صفر، فالصورة تقول «اكتمل العدد»'}</div></span><button class="sw" role="switch" id="ppleft" aria-checked="${!!P.leftOn}" aria-label="إظهار العدد" ${n?'':'disabled'}></button></div>
+    <div class="rw"><span class="gr">المقاعد الباقية<div class="sm">${L?`${Math.min(L,regCap())} من ${regCap()} مسجلين`:'صفر يعني «اكتمل العدد»'}</div></span><div class="stp"><b>${n}</b><div class="pill"><button data-ppn="-1" aria-label="أقل" ${n<=0?'disabled':''}>−</button><button data-ppn="1" aria-label="أكثر" ${n>=SEAT_MAX?'disabled':''}>+</button></div></div></div></div><div class="grp ppbox" style="margin-top:14px">${when}</div>`}
   else{const pc=(lab,a,k,none)=>`<div class="ppl" style="margin:14px 4px 8px">${lab}</div><div class="pchips">${none?`<button data-dzo="" data-k="${k}" aria-pressed="${!MD[k][t]}">${none}</button>`:''}${a.map(([v,l],i)=>`<button data-dzo="${esc(v)}" data-k="${k}" aria-pressed="${MD[k][t]?MD[k][t]===v:!none&&!i}">${l}</button>`).join('')}</div>`;
     const team=(x,i)=>esc(x.m[i].map(id=>pn(s,x.ri,id)).join(' و')),sc=x=>`<bdi dir="ltr">${esc(Math.max(...x.sc))} – ${esc(Math.min(...x.sc))}</bdi>`;
     if(t==='card')h+=`<div class="ppl" style="margin:14px 4px 8px">اختر اللاعب</div><div class="pchips">${cardIds(s).map(id=>`<button data-ppp="${esc(id)}" aria-pressed="${ppPid===id}">${esc(nm(s,id))}</button>`).join('')}</div><div style="margin-top:12px"><button class="btn sec" id="pplog">البطاقة مع سجل المباريات</button></div>`;
@@ -1122,11 +1146,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(b.id==='syexit'){if(d.sure!=='1'){d.sure='1';b.textContent='متأكد؟';return}syLeave();return}
   if(b.id==='demoexit'){setDemo(false);return}
   if(b.id==='demoreset'){if(d.sure!=='1'){d.sure='1';b.textContent='متأكد؟';return}try{localStorage.setItem('padel-demo-v3',JSON.stringify(demoData()))}catch(err){}location.reload();return}
-  if(d.org){const k=d.org;if(['reg','announce','sched','tpl','vouch'].includes(k))toTour();if(k==='sched'){const s=active();if(s&&isT(s)){pmSel=null;msgSheet()}return}if(k==='ident'){identSheet();return}if(k==='roster'){rosterSheet();return}if(k==='groups'){groupSheet();return}if(k==='pick'){tourPickSheet();return}if(k==='demo'){setDemo(true);return}if(k==='demox'){setDemo(false);return}if(k==='vouch'){vouchSheet();return}
-    if(k==='seats'&&grp().reg&&grp().reg.list.length){PP=PP||ppLoad();PP.left=String(Math.max(0,regCap()-Math.min(regCap(),grp().reg.list.length)));ppSave()}
+  if(d.org){const k=d.org;if(['reg','announce','seats','sched','tpl','vouch'].includes(k))toTour();if(k==='sched'){const s=active();if(s&&isT(s)){pmSel=null;msgSheet()}return}if(k==='ident'){identSheet();return}if(k==='roster'){rosterSheet();return}if(k==='groups'){groupSheet();return}if(k==='pick'){tourPickSheet();return}if(k==='demo'){setDemo(true);return}if(k==='demox'){setDemo(false);return}if(k==='vouch'){vouchSheet();return}
+    if(k==='seats')seatsSync();
     if(k==='reg'||k==='tpl'){orgPage=k;addOpen=false;render();window.scrollTo(0,0);return}
     if(k==='all'){orgPage=k;render();window.scrollTo(0,0);return}
-    if(orgPage==='all')galY=scrollY;if(d.pid)ppPid=d.pid;orgPage=k;ppF=AFTER.includes(k)?galF:'post';render();window.scrollTo(0,0);return}
+    if(orgPage==='all')galY=scrollY;if(d.pid)ppPid=d.pid;orgPage=k;ppF=AFTER.includes(k)?galF:k==='seats'?'story':'post';render();window.scrollTo(0,0);return}
   if(d.ppk){ppKind=d.ppk;ppSid=null;ppPid=null;ppMi=0;render();return}
   if(d.psid){ppSid=d.psid;ppPid=null;ppMi=0;closeSheet();render();return}
   if(d.tposts){ppSid=d.tposts;{const x=sessions.find(z=>z.id===d.tposts);if(x)ppKind=isT(x)?'tour':'friendly'}ppPid=null;ppMi=0;orgPage='all';tab='org';render();window.scrollTo(0,0);return}
@@ -1145,8 +1169,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.phz){const O=ppOv;if(!O||!O.pic)return;const B=phBox(O.t,O.f,O.cur),m={x:B.w/2,y:B.y+B.h/2},z=+d.phz;if(z)phMove(m,m,z>0?1.2:1/1.2);else{const a=phAdj(O.pic,O.t,O.f,O.cur);O.pic.adj[O.f]=a.k<.99?phCov(O.pic,O.t,B):phFull(O.pic,O.t,O.f,B);phMove(m,m,1)}phDone();return}
   if(d.ppadd){ppAddSheet(d.ppadd);return}
   if(d.ppdel!=null){const P=PP||(PP=ppLoad()),k=ppAddK;if(P.cx&&P.cx[k])P.cx[k]=P.cx[k].filter(v=>v!==d.ppdel);ppSave();ppAddSheet(k);ppCtl();return}
-  if(d.ppc){PP=PP||ppLoad();const k=d.ppc;PP[k]=k==='tdur'?+d.v:d.v;if(k==='tstart'||k==='tdur')PP.time=ppTime(PP.tstart||'6:00',+PP.tdur||90);if(k==='players'&&(parseInt(PP.left)||0)>+d.v)PP.left=d.v;ppSave();ppCtl();ppRedraw();return}
-  if(d.ppn){PP=PP||ppLoad();const tot=parseInt(PP.players)||0;PP.left=String(Math.max(0,Math.min(tot,(parseInt(PP.left)||0)+ +d.ppn)));ppSave();ppCtl();ppRedraw();return}
+  if(d.ppc){PP=PP||ppLoad();const k=d.ppc;PP[k]=k==='tdur'?+d.v:d.v;if(k==='tstart'||k==='tdur')PP.time=ppTime(PP.tstart||'6:00',+PP.tdur||90);ppSave();ppCtl();ppRedraw();return}
+  if(d.ppn){PP=PP||ppLoad();PP.left=String(Math.max(0,Math.min(SEAT_MAX,seatsN(PP)+ +d.ppn)));ppSave();ppCtl();ppRedraw();return}
+  if(b.id==='ppleft'){PP=PP||ppLoad();PP.leftOn=!PP.leftOn;ppSave();ppCtl();ppRedraw();return}
   if(d.ppf){ppF=d.ppf;if(AFTER.includes(orgPage))galF=ppF;ppCtl();ppDraw();return}
   if(d.ppp){ppPid=d.ppp;ppCtl();ppDraw();return}
   if(b.id==='ppshare'||b.id==='ppsave'){{const m=AFTER.includes(ppT)&&dzMiss(ppT,postTour(),ppPid);if(m){toast(m);return}}if(phTm||ppTm)ppDraw();await ppReady;(b.id==='ppsave'?saveBlob:shareBlob)(ppBlob,`nuqta-${ppT}-${ppF}.png`);return}
