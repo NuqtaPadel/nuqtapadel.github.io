@@ -32,7 +32,7 @@ app.addEventListener('click',function(e){var b=e.target.closest('button');if(!b|
   if(d.o){S.a[S.i]=+d.o;app.querySelectorAll('.opt').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))});lock=true;save();setTimeout(function(){go(S.i+1)},180);return}
   if('send' in d){copy(msg()).then(function(y){var st=document.getElementById('st');if(!st)return;
     if(!y){st.textContent='ما قدرنا ننسخها. اضغط مطوّل على الرسالة وانسخها، ثم أرسلها لنا.';return}
-    st.innerHTML='<b>تم النسخ.</b> ارجع لمحادثة نقطة والصقها.<br>ما عندك محادثة معنا؟ <a href="'+IG+'" rel="noopener">افتح حساب نقطة</a> واضغط «مراسلة».'})}});
+    st.innerHTML='<b>تم النسخ.</b> ارجع لمحادثة نقطة والصقها.<br>ما عندك محادثة؟ <a href="'+IG+'" rel="noopener">افتح حساب نقطة</a> واضغط «مراسلة».'})}});
 app.addEventListener('submit',function(e){e.preventDefault();var n=LVQ.cleanName(e.target.n.value);if(!n){e.target.n.focus();return}S.name=n;go(N+1)});
 go(S.i,true);
 })();
