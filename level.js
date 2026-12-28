@@ -8,7 +8,7 @@ try{var o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&Array.isArray(o.a)
   if(S.i>0&&!S.a.slice(0,Math.min(S.i,N)).every(function(v,k){return v>=1&&v<=Q[k].o.length}))S.i=-1;if(S.i>=N&&!LVQ.ok(S.a))S.i=-1;if(S.i===N+1&&!S.name)S.i=N}}catch(e){}
 var MODES=[['auto','تلقائي'],['light','فاتح'],['dark','داكن']],mq=matchMedia('(prefers-color-scheme: dark)');
 var mode=function(){try{var m=localStorage.getItem('mode');return m==='light'||m==='dark'?m:'auto'}catch(e){return'auto'}};
-var paint=function(m){var h=document.documentElement;h.classList.toggle('light',m==='light');h.classList.toggle('dark',m==='dark');document.querySelector('meta[name=theme-color]').content=m==='dark'||(m==='auto'&&mq.matches)?'#10263B':'#F6F1E7'};
+var paint=function(m){var h=document.documentElement;h.classList.toggle('light',m==='light');h.classList.toggle('dark',m==='dark');document.querySelector('meta[name=theme-color]').content=m==='dark'||(m==='auto'&&mq.matches)?'#10263B':'#ffffff'};
 paint(mode());if(mq.addEventListener)mq.addEventListener('change',function(){paint(mode())});
 var save=function(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 var go=function(i,first){S.i=i;lock=false;save();draw();if(!first){scrollTo(0,0);var h=app.querySelector('h1');if(h)h.focus({preventScroll:true})}};
@@ -32,7 +32,7 @@ app.addEventListener('click',function(e){var b=e.target.closest('button');if(!b|
   if(d.o){S.a[S.i]=+d.o;app.querySelectorAll('.opt').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))});lock=true;save();setTimeout(function(){go(S.i+1)},180);return}
   if('send' in d){copy(msg()).then(function(y){var st=document.getElementById('st');if(!st)return;
     if(!y){st.textContent='ما قدرنا ننسخها. اضغط مطوّل على الرسالة وانسخها، ثم أرسلها لنا.';return}
-    st.innerHTML='<b>تم النسخ.</b> ارجع لمحادثة نقطة والصقها.<br><a href="'+IG+'" rel="noopener">افتح محادثة نقطة</a>'})}});
+    st.innerHTML='<b>تم النسخ.</b> ارجع لمحادثة نقطة والصقها.<br>ما عندك محادثة معنا؟ <a href="'+IG+'" rel="noopener">افتح حساب نقطة</a> واضغط «مراسلة».'})}});
 app.addEventListener('submit',function(e){e.preventDefault();var n=LVQ.cleanName(e.target.n.value);if(!n){e.target.n.focus();return}S.name=n;go(N+1)});
 go(S.i,true);
 })();

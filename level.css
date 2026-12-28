@@ -1,7 +1,7 @@
 /* صفحة أسئلة المستوى للاعب: كحلي نقطة، والكورة تمشي على خط التقدم */
 @font-face{font-family:"Thmanyah Sans";src:url("thmanyah-sans-regular.woff2") format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Thmanyah Sans";src:url("thmanyah-sans-bold.woff2") format("woff2");font-weight:700;font-display:swap}
-:root{--bg:#F6F1E7;--up:#fff;--fg:#10263B;--dim:#54626F;--line:#CFC8B8;--hi:#10263B;--on:#CDEB4B;--big:#123F8C;color-scheme:light}
+:root{--bg:#fff;--up:#F1F3F5;--fg:#10263B;--dim:#54626F;--line:#D3D9DF;--hi:#10263B;--on:#CDEB4B;--big:#123F8C;color-scheme:light}
 @media(prefers-color-scheme:dark){html:not(.light){--bg:#10263B;--up:#1A3650;--fg:#F6F1E7;--dim:#B4C0CB;--line:#3A5570;--hi:#CDEB4B;--on:#10263B;--big:#CDEB4B;color-scheme:dark}}
 html.dark{--bg:#10263B;--up:#1A3650;--fg:#F6F1E7;--dim:#B4C0CB;--line:#3A5570;--hi:#CDEB4B;--on:#10263B;--big:#CDEB4B;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
