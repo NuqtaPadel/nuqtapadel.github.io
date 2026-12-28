@@ -25,8 +25,9 @@ test('جواب أعلى ما ينزل المستوى، وأقل من 3 شهور 
 
 test('الرسالة ترجع نفس الأجوبة والاسم، حتى لو تغيرت الأرقام أو انحاطت وسط كلام', () => {
   const m = L.message('  لاعب   تجربة ', club);
+  assert.ok(m.startsWith('الاسم:'));
   assert.ok(m.includes('المستوى: \u2066C\u2069'));
-  for (const t of [m, 'السلام عليكم\n' + m + '\nشكرًا', m.replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace('NQ١', 'NQ1')]) {
+  for (const t of [m, 'هلا، أبي أسجل في بطولات نقطة 🎾\n' + m, 'السلام عليكم\n' + m + '\nشكرًا', m.replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace('NQ١', 'NQ1')]) {
     const r = L.decode(t); assert.deepEqual([...r.a], club); assert.equal(r.name, 'لاعب تجربة');
   }
 });
