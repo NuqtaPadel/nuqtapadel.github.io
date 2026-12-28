@@ -449,7 +449,8 @@ function profile(id){
     tblk=`<div class="sh"><span>البطولات</span></div><div class="kv"><div><b>${TT.length}</b><span>حضر</span></div><div><b>${Math.min(...rk.map(x=>x.r))}</b><span>أفضل مركز</span></div><div><b>${Math.round(rk.reduce((x,y)=>x+y.p,0)/rk.length)}</b><span>متوسط النقاط</span></div></div>`}
   const tr=trend.slice(-8),max=Math.max(.6,...tr.map(x=>x.v)),mn=Math.min(.3,...tr.map(x=>x.v))-.05;
   openSheet(`<h4 style="font-size:22px">${esc(name||'لاعب')}</h4><p>${all.length} جلسات${firsts?` · الأول ${firsts===1?'مرة':firsts===2?'مرتين':firsts+' مرات'}`:''}</p>
-  ${mp?`<div class="kv"><div><b>${mp}</b><span>مباريات</span></div><div><b>${Math.round(w/mp*100)}%</b><span>نسبة الفوز</span></div><div><b>${Math.round(share/mp*100)}%</b><span>حصته من النقاط</span></div></div>
+  ${lvProf(id)}
+  ${mp?`<div class="sh"><span>نتايجه</span></div><div class="kv"><div><b>${mp}</b><span>مباريات</span></div><div><b>${Math.round(w/mp*100)}%</b><span>نسبة الفوز</span></div><div><b>${Math.round(share/mp*100)}%</b><span>حصته من النقاط</span></div></div>
   <div class="sh"><span>تفاصيل</span></div><div class="grp">
    <div class="rw"><span class="gr">فوز · تعادل · خسارة</span><b>${w} · ${d} · ${l}</b></div>
    <div class="rw"><span class="gr">أفضل زميل</span><b>${best?`${esc(best.name)} <span class="sm">(${best.w} من ${best.n})</span>`:'<span class="sm">بيانات قليلة</span>'}</b></div>
@@ -1057,7 +1058,7 @@ function rOrg(){if(orgPage==='reg')return regPage();if(orgPage==='tpl')return tp
   const lt=postTour(),fin=lt&&(lt.finishedAt||lt.created),recent=lt&&(ppSid===lt.id||Date.now()-fin<36*3600e3),I=ident();
   const row=(k,l,sub,dis)=>`<button class="rw orow" data-org="${k}" ${dis?'disabled':''}><span class="gr">${l}${sub?`<div class="sm">${sub}</div>`:''}</span><span class="chev">‹</span></button>`;
   const before=inTour(()=>{const at=active(),sch=at&&isT(at)?at:null,RL=(grp().reg&&grp().reg.list)||[],cap=regCap(),inn=RL.slice(0,cap),nv=vouchers().filter(v=>v.ok).length;
-  return `<div class="sh"><span>قبل البطولة</span></div><div class="grp">${row('reg','التسجيل والدفع',RL.length?`${inn.length} من ${cap} مسجلين · ${inn.filter(e=>e.paid||e.free).length} دفعوا${RL.length>cap?` · ${RL.length-cap} انتظار`:''}`:'قائمة المسجلين والدفع والانتظار')}${row('announce','إعلان بطولة','التاريخ والوقت والمكان بالضغط')}${row('seats','باقي مقاعد','ستوري بعدد المقاعد أو بدونه، و«اكتمل العدد»')}${row('tmrw','بكرة نلعب','ستوري قبل البطولة بيوم، بالوقت والمكان')}${row('sched','جدول المباريات',sch?'صورة لكل لاعب، وصورة كاملة للقروب':'يشتغل بعد ما تولّد جدول البطولة',!sch)}${row('tpl','الرسائل الجاهزة','الدعوة، طلب الدفع، القوانين، تأكيد المستوى')}${row('vouch','المقاعد المجانية',nv?`${nv} ${nv===1?'لاعب عنده':'لاعبين عندهم'} مقعد مجاني`:'للثاني والثالث، صالحة 4 بطولات')}</div>`;});
+  return `<div class="sh"><span>قبل البطولة</span></div><div class="grp">${row('reg','التسجيل والدفع',RL.length?`${inn.length} من ${cap} مسجلين · ${inn.filter(e=>e.paid||e.free).length} دفعوا${RL.length>cap?` · ${RL.length-cap} انتظار`:''}`:'قائمة المسجلين والدفع والانتظار')}${row('announce','إعلان بطولة','التاريخ والوقت والمكان بالضغط')}${row('seats','باقي مقاعد','ستوري بعدد المقاعد أو بدونه، و«اكتمل العدد»')}${row('tmrw','بكرة نلعب','ستوري قبل البطولة بيوم، بالوقت والمكان')}${row('sched','جدول المباريات',sch?'صورة لكل لاعب، وصورة كاملة للقروب':'يشتغل بعد ما تولّد جدول البطولة',!sch)}${row('tpl','الرسائل الجاهزة','الدعوة، الدفع، القوانين، أسئلة المستوى')}${row('vouch','المقاعد المجانية',nv?`${nv} ${nv===1?'لاعب عنده':'لاعبين عندهم'} مقعد مجاني`:'للثاني والثالث، صالحة 4 بطولات')}</div>`;});
   const PK=pKind(),TK=PK==='tour',both=lastDone('tour')&&lastDone('friendly');
   const after=`<div class="sh"><span>بعد ${TK?'البطولة':'اللعب'}${lt?' · '+esc(TK?lt.name||'بطولة':fmtDate(sDay(lt),{day:'numeric',month:'long'})):''}</span>${lt&&sessions.filter(s=>s.done&&TK===isT(s)).length>1?`<button data-org="pick">${TK?'بطولة ثانية':'جلسة ثانية'}</button>`:''}</div>`+(both?`<div class="seg two wide kseg" style="margin-bottom:10px">${[['tour','بطولة'],['friendly','لعب حبي']].map(([k,l])=>`<button data-ppk="${k}" aria-pressed="${PK===k}">${l}</button>`).join('')}</div>`:'')+(lt?`<div class="grp">${row('all',TK?'صور البطولة':'صور الجلسة','ارفع صورك مرة، والتصاميم تتعبى من النتايج')}</div>`:'<div class="grp"><div class="pend">تظهر هنا بعد ما تنهي أول بطولة أو جلسة، وتتعبى تلقائياً من نتايجها.</div></div>');
   const set=`<div class="sh"><span>الإعدادات</span></div><div class="grp">${row('ident','الهوية',[I.name,I.handle,I.wa].filter(Boolean).map(x=>'<bdi>'+esc(x)+'</bdi>').join(' · '))}${row('roster','اللاعبين',`${roster.length} لاعبين في ${esc(grp().name)}`)}${row('groups','الجماعات',`${groups.length} ${groups.length===1?'جماعة':'جماعات'}`)}${db?'':DEMO?row('demox','الخروج من وضع التجربة','ترجع لبياناتك الحقيقية'):row('demo','وضع التجربة','جرّب المزايا أو اشرحها لأحد ببيانات وهمية، بدون ما تلمس بياناتك')}</div>
@@ -1311,12 +1312,14 @@ const waLink=(ph,t)=>`https://wa.me/${waNum(ph)}${t?'?text='+encodeURIComponent(
 const TPL0={invite:'🎾 {العنوان}\n📅 {اليوم}\n⏰ {الوقت}\n📍 {المكان}\n\n👥 {العدد} لاعبين فقط · مستوى {المستوى}\n💰 الرسوم {الرسوم}\n🏆 جائزة الأول {الجائزة}\n\nللتسجيل واتساب: {رقم_التسجيل}\nالأولوية لأول من يسجل ويدفع.',
   pay:'هلا {الاسم} 👋\nمقعدك محجوز في {العنوان}، {اليوم} ({الوقت}) في {المكان}.\n\nالرسوم {الرسوم}، حوّلها على STC Pay أو برق على الرقم {رقم_الدفع} خلال 24 ساعة، وأرسل صورة التحويل هنا.\nإذا ما وصل التحويل خلال 24 ساعة، يروح المقعد للي في الانتظار.\n\nحياك الله 🎾',
   rules:'قوانين {العنوان} 🎾\n\n*التسجيل*\n• الأولوية لمن يسجّل أول، والمكان يتأكد بعد الدفع. الرسوم {الرسوم}.\n• المستوى المطلوب {المستوى}.\n• ما تقدر تحضر؟ بلّغنا قبل {آخر_موعد}، وإذا فيه أحد بالاحتياط ننقل له مكانك ونرجّع لك المبلغ. وإذا ما فيه أحد، نعتذر عن إرجاع المبلغ.\n• إذا تأجلت البطولة أو ما صار لك مكان، يرجع لك المبلغ كامل.\n\n*اللعب*\n• التسجيل فردي، وشريكك يتغير كل جولة.\n• كل مباراة 16 نقطة، وكل لاعب ياخذ نقاط فريقه. مثال: 10–6، كل فائز ياخذ 10 وكل خصم ياخذ 6.\n• إذا اختلفتوا على نقطة، تنعاد.\n\n*التأخير*\n• إذا بدت الجولة وما وصلت، يلعب بديل مكانك.\n• تاخذ نص نقاط البديل، والكسر ينزل لتحت، والحد الأعلى 7. شريكك والخصوم ياخذون نقاطهم كاملة. مثال: 14–2 لفريقك، تاخذ 7 وشريكك 14 وكل خصم 2.\n\n*الترتيب*\n• الفائز صاحب أعلى نقاط. عند التعادل: عدد الانتصارات، ثم المواجهات بين المتعادلين، ثم نقطة حاسمة.\n\nنشوفك في الملعب 👋',
+  assess:'هلا {الاسم} 👋\nحياك في {العنوان}. قبل ما نأكد مقعدك، جاوب على 11 سؤال سريعة عن مستواك (حوالي دقيقتين):\n{رابط_التقييم}\n\nبعدها انسخ الرسالة اللي تطلع لك وأرسلها لنا هنا.',
   level:'هلا {الاسم} 👋\nحياك في {العنوان}. البطولة لمستوى {المستوى}، يعني تقريباً تلعب 25 مرة أو أكثر بالسنة.\nإذا هذا مستواك رد علي بـ«تمام» وأحجز لك، وإذا مو متأكد قول لي ونشوف.'};
-const TPLN={invite:'الدعوة',pay:'طلب الدفع',rules:'القوانين',level:'تأكيد المستوى'};
+const LVURL='https://nuqtapadel.github.io/level';
+const TPLN={invite:'الدعوة',pay:'طلب الدفع',rules:'القوانين',assess:'أسئلة المستوى',level:'تأكيد المستوى'};
 const tpls=()=>Object.assign({},TPL0,grp().tpl||{});
 function fillTpl(t,id){const P=PP||(PP=ppLoad()),I=ident(),d=ppDate(P.date);let dl='';
   if(P.date){const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(P.date);if(m){const x=new Date(+m[1],m[2]-1,+m[3]-3);dl=x.toLocaleDateString('ar-SA-u-nu-latn-ca-gregory',{weekday:'long'})+' 4 العصر'}}
-  const v={'الاسم':id?(roster.find(p=>p.id===id)||{}).name||'':'','العنوان':P.title||'البطولة','اليوم':d?`${d.wd} ${d.day} ${d.month}`:'','الوقت':P.time||'','المكان':P.venue||'','الرسوم':P.fee||'','الجائزة':P.prize||'','المستوى':P.level||'','العدد':P.players||'','النظام':P.fmt||'أمريكانو','رقم_الدفع':I.pay||'[رقم الدفع]','رقم_التسجيل':I.wa||'[رقم الواتساب]','آخر_موعد':dl||'قبل البطولة بثلاث أيام'};
+  const v={'الاسم':id?(roster.find(p=>p.id===id)||{}).name||'':'','العنوان':P.title||'البطولة','اليوم':d?`${d.wd} ${d.day} ${d.month}`:'','الوقت':P.time||'','المكان':P.venue||'','الرسوم':P.fee||'','الجائزة':P.prize||'','المستوى':P.level||'','العدد':P.players||'','النظام':P.fmt||'أمريكانو','رابط_التقييم':LVURL,'رقم_الدفع':I.pay||'[رقم الدفع]','رقم_التسجيل':I.wa||'[رقم الواتساب]','آخر_موعد':dl||'قبل البطولة بثلاث أيام'};
   return t.replace(/\{([^}]+)\}/g,(m,k)=>v[k]!=null?v[k]:m).replace(/هلا  /g,'هلا ').replace(/قبل قبل /g,'قبل ').replace(/ +\n/g,'\n')}
 /* court prices per court by booking minutes */
 function courtPrice(venue,mins){const v=venue||'',t=/داخ/.test(v)&&/رك/.test(v)?[170,220,280]:/رك/.test(v)?[70,100,120]:/ألترا|الترا/.test(v)?[125,150,200]:/G|جي/.test(v)?[60,90,120]:[70,100,120];return mins<=60?t[0]:mins<=90?t[1]:t[2]}
@@ -1326,7 +1329,7 @@ function moneyOf(s){const P=PP||(PP=ppLoad()),m=s.money||{},reg=s.reg||null,free
   const inc=paid*fee,out=courts+prize;return{paid,free,fee,courts,prize,inc,out,net:inc-out}}
 function regPage(){const R=regOf(),cap=regCap(),P=PP||(PP=ppLoad()),d=ppDate(P.date),L=R.list,inn=L.slice(0,cap),wait=L.slice(cap),paid=inn.filter(e=>e.paid||e.free).length;
   const rowE=(e,i)=>{const p=roster.find(x=>x.id===e.id)||{name:'؟'},v=!e.free&&!e.paid&&freeFor(e.id);
-    return `<div class="rw rg"><span class="rk">${i+1}</span><span class="gr"><b>${esc(p.name)}</b>${e.free?'<span class="tag fr">مقعد مجاني</span>':''}${v?`<button class="vb" data-rgfree="${esc(e.id)}">عنده مقعد مجاني، استخدمه</button>`:''}</span>
+    return `<div class="rw rg"><span class="rk">${i+1}</span><span class="gr"><b>${esc(p.name)}</b>${e.free?'<span class="tag fr">مقعد مجاني</span>':''}${p.lv&&LVQ.ok(p.lv.a)?`<button class="vb lvb" data-lvsee="${esc(e.id)}">المستوى <bdi>${LVQ.level(p.lv.a)}</bdi></button>`:''}${v?`<button class="vb" data-rgfree="${esc(e.id)}">عنده مقعد مجاني، استخدمه</button>`:''}</span>
     <button class="paid${e.paid||e.free?' on':''}" data-rgpay="${esc(e.id)}" ${e.free?'disabled':''}>${e.free?'مجاني':e.paid?'دفع ✓':'ما دفع'}</button>
     <button class="wab" data-rgwa="${esc(e.id)}" aria-label="واتساب ${esc(p.name)}">واتساب</button><button class="rgx" data-rgdel="${esc(e.id)}" aria-label="شيل ${esc(p.name)}">✕</button></div>`};
   const avail=roster.filter(p=>!L.some(e=>e.id===p.id));
@@ -1335,6 +1338,7 @@ function regPage(){const R=regOf(),cap=regCap(),P=PP||(PP=ppLoad()),d=ppDate(P.d
   <div class="stats"><div class="stat"><b>${inn.length}/${cap}</b><span>مسجلين</span></div><div class="stat"><b>${paid}</b><span>دفعوا</span></div><div class="stat"><b>${wait.length}</b><span>انتظار</span></div></div>
   <div class="sh"><span>المقاعد</span></div><div class="balls" role="img" aria-label="دفعوا ${paid} من ${cap}">${Array.from({length:cap},(_,i)=>`<i${i<paid?' class="on"':''}></i>`).join('')}</div><div class="grp">${inn.map(rowE).join('')||'<div class="pend">اضغط على أسماء اللي يسجلون تحت، بترتيب تسجيلهم.</div>'}</div>
   ${wait.length?`<div class="sh"><span>قائمة الانتظار</span></div><div class="grp">${wait.map((e,i)=>rowE(e,cap+i)).join('')}</div><p class="foot">إذا أحد من المقاعد انشال، أول واحد في الانتظار يطلع مكانه تلقائياً.</p>`:''}
+  <div class="sh"><span>أسئلة المستوى</span></div><div class="grp"><button class="rw orow" id="lvpaste"><span class="gr">الصق رسالة لاعب<div class="sm">يطلع مستواه وتنحفظ إجاباته في ملفه</div></span><span class="chev">‹</span></button><button class="rw orow" id="lvlink"><span class="gr">انسخ رابط الأسئلة</span></button></div>
   <div class="sh"><span>سجّل لاعب</span></div><div class="chips ngrid">${avail.map(p=>`<button class="chip" data-rgadd="${esc(p.id)}">${esc(p.name)}</button>`).join('')}${addOpen?`<form class="addf" id="rgaddf"><input id="rgnew" placeholder="اسم اللاعب" maxlength="30" aria-label="اسم اللاعب" enterkeyhint="done"><button>أضف</button></form>`:'<button class="chip nadd" id="rgaddtile">+ لاعب جديد</button>'}</div>
   <div style="margin-top:22px"><button class="btn pri" id="rggo" ${inn.length>=4?'':'disabled'}>ولّد جدول البطولة بالمسجلين (${inn.length})</button>
   ${inn.length-paid>0&&inn.length>=4?`<p class="foot" style="text-align:center">${inn.length-paid} ما دفعوا للحين.</p>`:''}
@@ -1351,7 +1355,7 @@ function tplSheet(k){const T=tpls();openSheet(`<h4>تعديل ${TPLN[k]}</h4><p>
 function waSheet(id){const p=roster.find(x=>x.id===id);if(!p)return;const ph=p.phone||'',T=tpls(),s=active(),sch=s&&isT(s)&&s.players.includes(id);
   const a=(l,t)=>`<a class="rw orow wa" href="${esc(waLink(ph,t))}" target="_blank" rel="noopener"><span class="gr">${l}</span><span class="chev">‹</span></a>`;
   openSheet(`<h4>${esc(p.name)}</h4><p>${ph?`<bdi dir="ltr">${esc(ph)}</bdi>`:'ما فيه رقم محفوظ له'}</p>
-  ${ph?`<div class="grp">${a('طلب الدفع',fillTpl(T.pay,id))}${a('تأكيد المستوى',fillTpl(T.level,id))}${a('القوانين',fillTpl(T.rules,id))}${a('الدعوة',fillTpl(T.invite,id))}${sch?a('جدوله في البطولة',pmText(s,id)):''}${a('محادثة بدون رسالة','')}</div>`:''}
+  ${ph?`<div class="grp">${a('طلب الدفع',fillTpl(T.pay,id))}${a('أسئلة المستوى',fillTpl(T.assess,id))}${a('تأكيد المستوى',fillTpl(T.level,id))}${a('القوانين',fillTpl(T.rules,id))}${a('الدعوة',fillTpl(T.invite,id))}${sch?a('جدوله في البطولة',pmText(s,id)):''}${a('محادثة بدون رسالة','')}</div>`:''}
   <div class="sh"><span>${ph?'تغيير الرقم':'أضف رقمه مرة وحدة'}</span></div>
   ${'contacts' in navigator&&'ContactsManager' in window?`<button class="btn sec" data-pickc="${esc(id)}" style="margin-bottom:8px">اختر من جهات الاتصال</button>`:''}
   <form class="attf" id="phf" data-pid="${esc(id)}"><input name="ph" type="tel" inputmode="tel" dir="ltr" placeholder="05xxxxxxxx" value="${esc(ph)}" aria-label="رقم الجوال"><button>حفظ</button></form>
@@ -1365,6 +1369,40 @@ function moneyPage(){const s=postTour();if(!s){orgPage=null;return rOrg()}const 
   ${st('paid','اللي دفعوا',M.paid,`من ${s.players.length} لاعب${M.free?` · ${M.free} مقعد مجاني`:''}`,1)}${st('fee','الرسوم',M.fee,'ريال للاعب',5)}${st('courts','الملاعب',M.courts,`${s.booked||s.courts} ملاعب · ${s.booking||90} دقيقة`,10)}${st('prize','الجائزة',M.prize,'ريال',50)}</div>
   <div class="sh"><span>من أول بطولة (${all.length})</span></div><div class="stats"><div class="stat"><b>${sum.inc}</b><span>الدخل</span></div><div class="stat"><b>${sum.out}</b><span>الصرف</span></div><div class="stat"><b class="${sum.inc-sum.out<0?'warn':''}">${sum.inc-sum.out}</b><span>الربح</span></div></div>
   <p class="foot">الدخل = اللي دفعوا × الرسوم. المقاعد المجانية ما تدخل في الدخل. سعر الملاعب محسوب من المكان ومدة الحجز.</p>`}
+/* ---------- أسئلة المستوى: رسالة اللاعب ← مستواه + ملف اللعب (اليد والجهة) ---------- */
+const LVH={R:'اليمين',L:'اليسار'},LVS={R:'اليمين',L:'اليسار',B:'الثنتين'};
+let lvIn=null; // {a,name,pid} الرسالة المفتوحة قبل الحفظ
+const lvKey=n=>String(n||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+function lvMatch(name){const k=lvKey(name),f=k.split(' ')[0];if(!k)return[];const x=roster.filter(p=>lvKey(p.name)===k);return x.concat(roster.filter(p=>!x.includes(p)&&lvKey(p.name).split(' ')[0]===f))}
+const lvAns=a=>`<div class="grp">${LVQ.Q.map((q,i)=>`<div class="rw lva"><span class="gr sm">${q.l}</span><b>${q.o[a[i]-1]}</b></div>`).join('')}</div>`;
+const lvHead=a=>{const l=LVQ.level(a);return `<div class="lvh"><b class="lvn"><bdi>${l}</bdi></b><span>${LVQ.TX[l]}</span></div>`};
+function lvPasteSheet(t,bad){openSheet(`<h4>رسالة اللاعب</h4><p>انسخ رسالته كاملة من المحادثة، والصقها هنا.</p>
+  <form id="lvf"><textarea name="t" aria-label="رسالة اللاعب" style="height:150px">${esc(t||'')}</textarea>${bad?'<p class="foot warn" role="alert">ما لقينا رمز كامل في الرسالة. تأكد إن السطر اللي يبدأ بـ<bdi>NQ1</bdi> منسوخ كله.</p>':''}<div style="margin-top:10px"><button class="btn pri">شوف المستوى</button></div></form>
+  <div style="margin-top:10px"><button class="btn sec" data-close="1">إلغاء</button></div>`)}
+function lvRead(t){const r=LVQ.decode(t);if(!r){lvPasteSheet(t,true);return}const m=lvMatch(r.name);lvIn=Object.assign(r,{pid:m[0]&&lvKey(m[0].name)===lvKey(r.name)?m[0].id:''});lvSheet()}
+function lvSheet(){const r=lvIn;if(!r)return;const M=lvMatch(r.name),on=regOf().list.some(x=>x.id===r.pid),p=roster.find(x=>x.id===r.pid);
+  const bs=[['lvreg','احفظ وسجّله في البطولة'],['lvsave','احفظ في ملفه بس']];if(on)bs.splice(0,2,['lvsave','احفظ في ملفه']);
+  openSheet(`<h4>${esc(r.name||'لاعب')}</h4>${lvHead(r.a)}
+  ${M.length?`<div class="sh"><span>مين هذا عندك؟</span></div><div class="chips ngrid">${M.map(x=>`<button class="chip" data-lvp="${esc(x.id)}" aria-pressed="${x.id===r.pid}">${esc(x.name)}</button>`).join('')}<button class="chip" data-lvp="" aria-pressed="${!r.pid}">لاعب جديد</button></div>`:'<p class="foot">ينضاف كلاعب جديد.</p>'}
+  ${p&&p.lv&&LVQ.ok(p.lv.a)?`<p class="foot">مستواه المحفوظ: <bdi>${LVQ.level(p.lv.a)}</bdi> (${fmtDate(p.lv.at,{day:'numeric',month:'long'})}). الجديد يحل مكانه.</p>`:''}
+  <div style="margin-top:14px">${bs.map((b,i)=>`<button class="btn ${i?'sec':'pri'}" id="${b[0]}">${b[1]}</button>`).join('')}</div>
+  <div class="sh"><span>إجاباته</span></div>${lvAns(r.a)}<div style="margin-top:12px"><button class="btn sec" data-close="1">إلغاء</button></div>`)}
+async function lvSave(reg){const r=lvIn;if(!r)return;lvIn=null;let p=roster.find(x=>x.id===r.pid);if(!p){p={id:'p'+uid(),name:r.name||'لاعب جديد'};roster.push(p);grp().roster=roster}
+  p.lv={a:r.a,at:Date.now()};p.hand='RL'[LVQ.at(r.a,'hand')-1];p.side='RLB'[LVQ.at(r.a,'side')-1];
+  if(reg){const R=regOf();if(!R.list.some(x=>x.id===p.id))R.list.push({id:p.id,paid:0,at:Date.now(),free:null})}
+  closeSheet();await saveGroups();render();toast(reg?`انحفظ ${p.name} وتسجل`:`انحفظ ملف ${p.name}`)}
+/* ملف اللعب داخل صفحة اللاعب: يتعبى من الأسئلة، ويتعدل بالضغط */
+function lvProf(id){const p=roster.find(x=>x.id===id);if(GUEST||!p)return '';const seg=(k,O,v)=>`<div class="seg" role="group">${Object.entries(O).map(([x,l])=>`<button data-lvset="${k}" data-v="${x}" data-pid="${esc(id)}" aria-pressed="${v===x}">${l}</button>`).join('')}</div>`,lv=p.lv&&LVQ.ok(p.lv.a)?p.lv:null;
+  return `<div class="sh"><span>ملف اللعب</span></div><div class="grp"><div class="rw"><span class="gr">اليد</span>${seg('hand',LVH,p.hand)}</div><div class="rw"><span class="gr">الجهة</span>${seg('side',LVS,p.side)}</div>
+  ${lv?`<button class="rw orow" data-lvsee="${esc(id)}"><span class="gr">المستوى<div class="sm">من إجاباته، ${fmtDate(lv.at,{day:'numeric',month:'long'})}</div></span><b><bdi>${LVQ.level(lv.a)}</bdi></b><span class="chev">‹</span></button>`:''}</div>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(b.id==='lvlink'){copyAny(LVURL,'انسخ الرابط',b);return}
+  if(b.id==='lvpaste'){let t='';try{t=await navigator.clipboard.readText()}catch(err){}if(LVQ.decode(t))lvRead(t);else lvPasteSheet('');return}
+  if(b.id==='lvreg'||b.id==='lvsave'){await lvSave(b.id==='lvreg');return}
+  if(d.lvp!=null){if(lvIn){lvIn.pid=d.lvp;lvSheet()}return}
+  if(d.lvset){const p=roster.find(x=>x.id===d.pid);if(!p)return;p[d.lvset]=p[d.lvset]===d.v?'':d.v;await saveGroups();profile(p.id);return}
+  if(d.lvsee){const p=roster.find(x=>x.id===d.lvsee);if(p&&p.lv)openSheet(`<h4>${esc(p.name)}</h4>${lvHead(p.lv.a)}<div class="sh"><span>إجاباته</span></div>${lvAns(p.lv.a)}<div style="margin-top:12px"><button class="btn sec" data-close="1">تم</button></div>`)}});
+document.addEventListener('submit',e=>{if(e.target.id==='lvf'){e.preventDefault();lvRead(e.target.t.value)}});
 function vouchSheet(){const V=vouchers().filter(v=>v.ok);
   openSheet(`<h4>المقاعد المجانية</h4><p>للثاني، وللثالث إذا كانت البطولة 12 لاعب وأكثر. صالحة 4 بطولات.</p>
   <div class="grp">${V.map(v=>`<div class="rw"><span class="gr"><b>${esc(v.name)}</b><div class="sm">${v.rank===2?'الثاني':'الثالث'} في ${esc(v.from.name||'بطولة')}</div></span><span class="sm">باقي ${v.left===1?'بطولة وحدة':v.left===2?'بطولتين':v.left+' بطولات'}</span></div>`).join('')||'<div class="pend">ما فيه مقاعد مجانية حالياً.</div>'}</div>

@@ -1,6 +1,6 @@
 /* فتح سريع وبدون نت (من sw-template.js): الشبكة أولًا، ولو ما ردّت خلال ثانيتين يفتح من الذاكرة. غيّر V مع كل نشر */
-const V = 'padel-v61';
-const SHELL = ['./', 'index.html', 'ux-kit.css', 'ux-kit.js', 'app.css', 'motion.js', 'app-ux.js', 'app.js', 'boot.js', 'land.js', 'sched.js', 'manifest.webmanifest', 'thmanyah-sans-regular.woff2', 'thmanyah-sans-bold.woff2', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+const V = 'padel-v62';
+const SHELL = ['./', 'index.html', 'ux-kit.css', 'ux-kit.js', 'app.css', 'motion.js', 'app-ux.js', 'app.js', 'boot.js', 'land.js', 'sched.js', 'levelq.js', 'level.html', 'level.css', 'level.js', 'manifest.webmanifest', 'thmanyah-sans-regular.woff2', 'thmanyah-sans-bold.woff2', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('padel-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 const SHELL_URLS = new Set(SHELL.map(u => new URL(u, self.location).href.replace(/[?#].*$/, '')));
@@ -12,7 +12,7 @@ self.addEventListener('fetch', e => {
   if (u.origin === location.origin) {
     const shell = SHELL_URLS.has(u.origin + u.pathname);
     const net = fetch(new Request(e.request.url, {cache: 'no-cache', credentials: 'same-origin'})).then(r => { if (r.ok && !shell) { const c = r.clone(); e.waitUntil(caches.open(V).then(x => x.put(e.request, c))); } return r; });
-    const cached = () => caches.match(e.request, {ignoreSearch: true}).then(r => r || (e.request.mode === 'navigate' ? caches.match('index.html') : undefined));
+    const cached = () => caches.match(e.request, {ignoreSearch: true}).then(r => r || (e.request.mode === 'navigate' ? caches.match(/\/level(\.html)?$/.test(u.pathname) ? 'level.html' : 'index.html') : undefined));
     e.waitUntil(net.catch(() => {}));
     const nav = e.request.mode === 'navigate';
     if (!nav && fromMem.has(e.clientId)) { e.respondWith(cached().then(r => r || net)); return; }

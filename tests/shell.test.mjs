@@ -18,5 +18,5 @@ test('كل سكربت وستايل في index.html موجود ومحفوظ في 
 });
 
 test('كل ملفات الجافاسكربت تنقرأ بدون خطأ', () => {
-  for (const f of ['app.js', 'app-ux.js', 'boot.js', 'land.js', 'motion.js', 'sched.js', 'sw.js', 'ux-kit.js']) new vm.Script(src(f), { filename: f });
+  for (const f of ['app.js', 'app-ux.js', 'boot.js', 'land.js', 'level.js', 'levelq.js', 'motion.js', 'sched.js', 'sw.js', 'ux-kit.js']) new vm.Script(src(f), { filename: f });
 });
