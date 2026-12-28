@@ -1380,11 +1380,12 @@ function lvPasteSheet(t,bad){openSheet(`<h4>رسالة اللاعب</h4><p>ان�
   <form id="lvf"><textarea name="t" aria-label="رسالة اللاعب" style="height:150px">${esc(t||'')}</textarea>${bad?'<p class="foot warn" role="alert">ما لقينا رمز كامل في الرسالة. تأكد إن السطر اللي يبدأ بـ<bdi>NQ1</bdi> منسوخ كله.</p>':''}<div style="margin-top:10px"><button class="btn pri">شوف المستوى</button></div></form>
   <div style="margin-top:10px"><button class="btn sec" data-close="1">إلغاء</button></div>`)}
 function lvRead(t){const r=LVQ.decode(t);if(!r){lvPasteSheet(t,true);return}const m=lvMatch(r.name);lvIn=Object.assign(r,{pid:m[0]&&lvKey(m[0].name)===lvKey(r.name)?m[0].id:''});lvSheet()}
-function lvSheet(){const r=lvIn;if(!r)return;const M=lvMatch(r.name),on=regOf().list.some(x=>x.id===r.pid),p=roster.find(x=>x.id===r.pid);
+function lvSheet(){const r=lvIn;if(!r)return;const M=lvMatch(r.name),on=regOf().list.some(x=>x.id===r.pid),p=roster.find(x=>x.id===r.pid),C=p&&!M.includes(p)?[p,...M]:M,rest=roster.filter(x=>!C.includes(x)).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  const chip=x=>`<button class="chip" data-lvp="${esc(x.id)}" aria-pressed="${x.id===r.pid}">${esc(x.name)}</button>`;
   const bs=[['lvreg','احفظ وسجّله في البطولة'],['lvsave','احفظ في ملفه بس']];if(on)bs.splice(0,2,['lvsave','احفظ في ملفه']);
   if(r.rq)bs.push(['lqdel','احذف الطلب']);
   openSheet(`<h4>${esc(r.name||'لاعب')}</h4>${lvHead(r.a)}
-  ${M.length?`<div class="sh"><span>مين هذا عندك؟</span></div><div class="chips ngrid">${M.map(x=>`<button class="chip" data-lvp="${esc(x.id)}" aria-pressed="${x.id===r.pid}">${esc(x.name)}</button>`).join('')}<button class="chip" data-lvp="" aria-pressed="${!r.pid}">لاعب جديد</button></div>`:'<p class="foot">ينضاف كلاعب جديد.</p>'}
+  ${roster.length?`<div class="sh"><span>مين هذا عندك؟</span></div><div class="chips ngrid">${C.map(chip).join('')}<button class="chip" data-lvp="" aria-pressed="${!r.pid}">لاعب جديد</button></div>${rest.length?r.all?`<div class="sh"><span>كل اللاعبين</span></div><div class="chips ngrid">${rest.map(chip).join('')}</div>`:`<div class="grp" style="margin-top:10px"><button class="rw orow" id="lvall"><span class="gr">اختر لاعب ثاني من قائمتك</span><span class="chev">‹</span></button></div>`:''}${p&&lvKey(p.name)!==lvKey(r.name)?`<p class="foot">إجابات «${esc(r.name)}» تنحفظ في ملف ${esc(p.name)}، واسمه ما يتغير.</p>`:''}`:'<p class="foot">ينضاف كلاعب جديد.</p>'}
   ${p&&p.lv&&LVQ.ok(p.lv.a)?`<p class="foot">مستواه المحفوظ: <bdi>${LVQ.level(p.lv.a)}</bdi> (${fmtDate(p.lv.at,{day:'numeric',month:'long'})}). الجديد يحل مكانه.</p>`:''}
   <div style="margin-top:14px">${bs.map((b,i)=>`<button class="btn ${b[0]==='lqdel'?'dng':i?'sec':'pri'}" id="${b[0]}">${b[1]}</button>`).join('')}</div>
   <div class="sh"><span>إجاباته</span></div>${lvAns(r.a)}<div style="margin-top:12px"><button class="btn sec" data-close="1">إلغاء</button></div>`)}
@@ -1404,11 +1405,12 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     catch(err){if(lvBox())btnIdle(b);else{closeSheet();render()}toast(lvBox()?'ما وقف، تأكد من النت وجرّب مرة ثانية':'القديم وقف، والجديد ما اشتغل. اضغط «شغّل استقبال الطلبات»')}return}
   if(b.id==='lvon'){btnBusy(b,'يجهز…');try{await lvBoxNew();render();toast('اشتغل. انسخ الرابط الجديد وأرسله للاعبين')}catch(err){render();toast('ما اشتغل، تأكد من النت وجرّب مرة ثانية')}return}
   if(d.lqsee){const r=LQ.find(x=>x.id===d.lqsee);if(r)lqOpen(r);return}
-  if(d.lqreg){const r=LQ.find(x=>x.id===d.lqreg);if(!r)return;lqOpen(r,true);if(!lvIn.pid&&lvMatch(r.name).length){lvSheet();return}await lvSave(true);return} // اسم يشبه لاعب عنده: يختار بنفسه
+  if(d.lqreg){const r=LQ.find(x=>x.id===d.lqreg);if(!r)return;lqOpen(r,true);if(!lvIn.pid&&roster.length){lvSheet();return}await lvSave(true);return} // الاسم مو مطابق لأحد عنده: يختار بنفسه، عشان ما ينضاف مكرر
   if(b.id==='lqdel'){const r=lvIn;if(!r)return;lvIn=null;lqDone(r);closeSheet();await saveGroups();render();toast('انحذف الطلب');return}
   if(b.id==='lvpaste'){let t='';try{t=await navigator.clipboard.readText()}catch(err){}if(LVQ.decode(t))lvRead(t);else lvPasteSheet('');return}
   if(b.id==='lvreg'||b.id==='lvsave'){await lvSave(b.id==='lvreg');return}
-  if(d.lvp!=null){if(lvIn){lvIn.pid=d.lvp;lvSheet()}return}
+  if(d.lvp!=null){if(lvIn){lvIn.pid=d.lvp;lvIn.all=false;lvSheet()}return}
+  if(b.id==='lvall'){if(lvIn){lvIn.all=true;lvSheet()}return}
   if(d.lvset){const p=roster.find(x=>x.id===d.pid);if(!p)return;p[d.lvset]=p[d.lvset]===d.v?'':d.v;await saveGroups();profile(p.id);return}
   if(d.lvsee){const p=roster.find(x=>x.id===d.lvsee);if(p&&p.lv)openSheet(`<h4>${esc(p.name)}</h4>${lvHead(p.lv.a)}<div class="sh"><span>إجاباته</span></div>${lvAns(p.lv.a)}<div style="margin-top:12px"><button class="btn sec" data-close="1">تم</button></div>`)}});
 /* ---------- طلبات اللاعبين من صفحة الأسئلة ----------
