@@ -1,10 +1,10 @@
-/* صفحة أسئلة المستوى. الأجوبة تبقى في جوال اللاعب لين يضغط «أرسل».
-   ?b=كود: الإرسال مباشر ومشفر لتطبيق المنظّم. بدون الكود، أو لو فشل الإرسال: نسخ الرسالة */
+/* صفحة أسئلة المستوى. الأجوبة تنرسل مشفرة لتطبيق المنظّم لما يكتب اللاعب اسمه ويضغط «أرسل وشوف مستواك».
+   ?b=كود: صندوق المنظّم. الرابط بدون كود يروح لصندوق نقطة الأساسي. لو الصندوق موقوف أو فشل الإرسال: نسخ الرسالة */
 (function(){
 var Q=LVQ.Q,N=Q.length,app=document.getElementById('app'),KEY='nuqta-level';
 var IG='https://ig.me/m/nuqtapadel';
 var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';'})};
-var BOX=((/[?&]b=(\d{6})(?:&|$)/.exec(location.search)||[])[1])||'',fell='';
+var BOX=((/[?&]b=(\d{6})(?:&|$)/.exec(location.search)||[])[1])||'751162',fell='',busy=false;
 var S={i:-1,a:[],name:''},lock=false;
 try{var o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&Array.isArray(o.a)&&o.i>=-1&&o.i<=N+1){S.a=o.a.slice(0,N);S.name=LVQ.cleanName(o.name);S.rid=/^[0-9a-f]{16}$/.test(o.rid)?o.rid:'';S.rn=String(o.rn||'');S.sent=String(o.sent||'');S.i=o.i;
   if(S.i>0&&!S.a.slice(0,Math.min(S.i,N)).every(function(v,k){return v>=1&&v<=Q[k].o.length}))S.i=-1;if(S.i>=N&&!LVQ.ok(S.a))S.i=-1;if(S.i===N+1&&!S.name)S.i=N}}catch(e){}
@@ -22,11 +22,11 @@ var head=function(){var p=Math.min(S.i+1,N+1)/(N+1)*100;return'<div class="top">
 function draw(){
   if(S.i<0){app.innerHTML='<div class="start"><img src="icon-192.png" alt="نقطة" width="84" height="84"><h1 tabindex="-1">وش مستواك؟</h1><p>'+N+' سؤال بالضغط، تاخذ حوالي دقيقتين. بعدها يطلع لك مستواك، وترسله لنا عشان نسجلك.</p><p class="dim sm">جاوب على لعبك الحالي، مو أحسن يوم لك. كذا تلعب مع ناس قريبين منك.</p><button class="go" type="button" data-go>'+(S.a.length?'كمّل':'ابدأ')+'</button></div>';return}
   if(S.i<N){var q=Q[S.i];app.innerHTML=head()+'<div class="q"><h1 tabindex="-1" id="qt">'+esc(q.q)+'</h1>'+(q.h?'<p class="dim">'+esc(q.h)+'</p>':'')+'<div class="opts" role="group" aria-labelledby="qt">'+q.o.map(function(t,k){return'<button class="opt" type="button" data-o="'+(k+1)+'" aria-pressed="'+(S.a[S.i]===k+1)+'">'+esc(t)+'</button>'}).join('')+'</div></div>';return}
-  if(S.i===N){app.innerHTML=head()+'<div class="q"><h1 tabindex="-1">وش اسمك؟</h1><p class="dim">الاسم اللي يعرفونك فيه في الملعب.</p><form><input name="n" maxlength="30" autocomplete="name" enterkeyhint="done" aria-label="اسمك" placeholder="اسمك" value="'+esc(S.name)+'"><button class="go">شوف مستواك</button></form></div>';return}
-  var l=LVQ.level(S.a),done=BOX&&S.sent===sig(),MSG='<div class="msg" id="msg">'+esc(LVQ.message(S.name,S.a))+'</div>',ACC='<a href="'+IG+'" rel="noopener">افتح حساب نقطة</a>';
+  if(S.i===N){app.innerHTML=head()+'<div class="q"><h1 tabindex="-1">وش اسمك؟</h1><p class="dim">الاسم اللي يعرفونك فيه في الملعب. يوصلنا اسمك ومستواك وأجوبتك بس.</p><form><input name="n" maxlength="30" autocomplete="name" enterkeyhint="done" aria-label="اسمك" placeholder="اسمك" value="'+esc(S.name)+'"><button class="go">أرسل وشوف مستواك</button></form></div>';return}
+  var l=LVQ.level(S.a),done=S.sent===sig(),MSG='<div class="msg" id="msg">'+esc(LVQ.message(S.name,S.a))+'</div>',ACC='<a href="'+IG+'" rel="noopener">افتح حساب نقطة</a>';
   var way=done?'<div class="sent" role="status"><b>وصلتنا أجوبتك.</b><p>باقي تراسلنا في الإنستقرام عشان الدفع وتأكيد مقعدك. الإرسال لحاله ما يحجز المقعد.</p><p class="st">'+ACC+'</p></div>':
-    BOX&&!fell?'<div><button class="go" type="button" data-post>أرسل</button><p class="st sm" role="status" id="st">يوصلنا اسمك ومستواك وأجوبتك بس.</p></div>':
-    (fell==='off'?'<p role="alert">الإرسال من هنا متوقف حاليًا. انسخ الرسالة وأرسلها لنا في الإنستقرام.</p>':BOX?'<p role="alert">ما انرسلت. تأكد من النت وجرّب مرة ثانية، أو انسخ الرسالة وأرسلها لنا في الإنستقرام.</p><button class="go" type="button" data-post>أرسل مرة ثانية</button>':'<p class="dim sm">باقي ترسل لنا هالرسالة عشان نسجلك:</p>')+MSG+'<div><button class="go'+(fell==='net'?' two':'')+'" type="button" data-send>انسخ الرسالة</button><p class="st sm" role="status" id="st"></p></div>';
+    !fell?'<div><button class="go" type="button" data-post'+(busy?' disabled>يرسل…':'>أرسل')+'</button><p class="st sm" role="status" id="st">يوصلنا اسمك ومستواك وأجوبتك بس.</p></div>':
+    (fell==='off'?'<p role="alert">الإرسال من هنا متوقف حاليًا. انسخ الرسالة وأرسلها لنا في الإنستقرام.</p>':'<p role="alert">ما انرسلت. تأكد من النت وجرّب مرة ثانية، أو انسخ الرسالة وأرسلها لنا في الإنستقرام.</p><button class="go" type="button" data-post>أرسل مرة ثانية</button>')+MSG+'<div><button class="go'+(fell==='net'?' two':'')+'" type="button" data-send>انسخ الرسالة</button><p class="st sm" role="status" id="st"></p></div>';
   app.innerHTML='<div class="res"><h1 tabindex="-1">'+esc(S.name)+'، هذا مستواك</h1><div class="lvl">'+l+'</div><ol class="scale" aria-hidden="true">'+LVQ.LV.map(function(x){return'<li'+(x===l?' class="on"':'')+'><bdi dir="ltr">'+x+'</bdi></li>'}).join('')+'</ol><p>'+esc(LVQ.TX[l])+'</p>'+way+'<button class="alt" type="button" data-edit>عدّل أجوبتي</button></div>'}
 function sig(){return BOX+'|'+S.a.join('')+'|'+S.name}
 /* كل إرسال ياخذ خانة جديدة (القواعد تمنع تغيير خانة موجودة)، والمنظّم يشوف آخر إرسال من نفس الجهاز ونفس الاسم */
@@ -38,15 +38,16 @@ function post(){if(!S.rid||S.rn!==S.name){S.rid=LVQ.hex16();S.rn=S.name;save()}
 function copy(t){var old=function(){var x=document.createElement('textarea'),r=false;x.value=t;x.setAttribute('readonly','');document.body.appendChild(x);x.select();x.setSelectionRange(0,t.length);try{r=document.execCommand('copy')}catch(e){}x.remove();return r};
   if(!navigator.clipboard||!navigator.clipboard.writeText)return Promise.resolve(old());
   return navigator.clipboard.writeText(t).then(function(){return true},old)}
+function send(){if(S.sent===sig())return;fell='';busy=true;lock=true;draw();post().then(function(y){busy=false;lock=false;fell=y;draw();var z=app.querySelector('.sent,[role=alert]');if(z)z.scrollIntoView({block:'nearest'})})}
 app.addEventListener('click',function(e){var b=e.target.closest('button');if(!b||lock)return;var d=b.dataset,msg=function(){return LVQ.message(S.name,S.a)};
   if('go' in d)return go(S.a.length?Math.min(S.a.length,N):0);
   if('back' in d)return go(S.i-1);
   if('edit' in d)return go(0);
   if(d.o){S.a[S.i]=+d.o;app.querySelectorAll('.opt').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))});lock=true;save();setTimeout(function(){go(S.i+1)},180);return}
-  if('post' in d){lock=true;b.disabled=true;b.textContent='يرسل…';post().then(function(y){lock=false;fell=y;if(S.i!==N+1)return;draw();var z=app.querySelector('.sent,[role=alert]');if(z)z.scrollIntoView({block:'nearest'})});return}
+  if('post' in d)return send();
   if('send' in d){copy(msg()).then(function(y){var st=document.getElementById('st');if(!st)return;
     if(!y){st.textContent='ما قدرنا ننسخها. اضغط مطوّل على الرسالة وانسخها، ثم أرسلها لنا.';return}
     st.innerHTML='<b>تم النسخ.</b> ارجع لمحادثة نقطة والصقها.<br>ما عندك محادثة؟ <a href="'+IG+'" rel="noopener">افتح حساب نقطة</a> واضغط «مراسلة».'})}});
-app.addEventListener('submit',function(e){e.preventDefault();var n=LVQ.cleanName(e.target.n.value);if(!n){e.target.n.focus();return}S.name=n;go(N+1)});
+app.addEventListener('submit',function(e){e.preventDefault();var n=LVQ.cleanName(e.target.n.value);if(!n){e.target.n.focus();return}S.name=n;go(N+1);send()});
 go(S.i,true);
 })();
