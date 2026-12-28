@@ -18,7 +18,7 @@ function grab(name) {
 
 const NAMES = ['total', 'act', 'gcd', 'defaultRounds', 'fmtOf', 'subOf', 'subPts', 'isT', 'standings', 'prizeN', 'decOf', 'tieKey',
   'tourSort', 'openTie', 'h2h', 'tkey', 'teamStandings', 'roundDone', 'genFixed', 'restCounts', 'mexNext',
-  'nm', 'sName', 'cntW', 'W_PT', 'mexLeft', 'plRounds', 'pmIds', 'pmText', 'TPL0'];
+  'nm', 'sName', 'cntW', 'W_PT', 'mexLeft', 'plRounds', 'pmIds', 'pmText', 'TPL0', 'rankFor', 'pn', 'playedR', 'rankRuns', 'bigJumps', 'winRuns'];
 
 // sched.js سكربت متصفح يصدّر بـ module لو وُجد
 const sandbox = { module: { exports: {} } };

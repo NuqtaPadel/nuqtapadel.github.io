@@ -569,15 +569,15 @@ const fsH=r=>50+r.m.length*58+(r.rest.length?46:0)+28;
 function fsPages(s){const n=s.schedule.length,room=1620-96-104-170-84-40,mx=Math.max(...s.schedule.map(fsH)),per0=Math.max(1,Math.floor(room/mx)),pages=Math.ceil(n/per0),out=[];
   for(let p=0,i=0;p<pages;p++){const k=Math.floor(n/pages)+(p<n%pages?1:0);out.push(Array.from({length:k},(_,j)=>i+j));i+=k}return out}
 async function fsBlobs(s){const pg=fsPages(s),out=[];for(let i=0;i<pg.length;i++)out.push(await drawPost('fsched','post',{s,rounds:pg[i],page:i+1,pages:pg.length}));return out}
-/* تصاميم «صور البطولة». g = المجموعة، r = الدور (صورة الفائز أو الجماعية تتعبى في كل تصاميم دورها)، need = ما يطلع بدون صورة */
-const DZ={winner:{l:'الفائز',g:'p',r:'win'},champ:{l:'اللقب',g:'p',r:'win'},duo:{l:'أفضل ثنائي',g:'p'},quote:{l:'كلمة البطل',g:'p',r:'win'},
-  photo:{l:'الجماعية',g:'t',r:'grp',need:1},nums:{l:'الأرقام',g:'t',r:'grp'},match:{l:'أقرب مباراة',g:'t'},ba:{l:'قبل وبعد',g:'t',need:2},
+/* تصاميم «صور البطولة». g = المجموعة، r = الدور (صورة الفائز أو الجماعية تتعبى في كل تصاميم دورها)، need = ما يطلع بدون صورة، np = تصميم كله أرقام وما ياخذ صورة */
+const DZ={winner:{l:'الفائز',g:'p',r:'win'},champ:{l:'اللقب',g:'p',r:'win'},path:{l:'مشوار الفائز',g:'p',r:'win'},duo:{l:'أفضل ثنائي',g:'p'},jump:{l:'أكبر قفزة',g:'p'},quote:{l:'كلمة البطل',g:'p',r:'win'},
+  photo:{l:'الجماعية',g:'t',r:'grp',need:1},nums:{l:'الأرقام',g:'t',r:'grp'},race:{l:'صراع الصدارة',g:'t',np:1},match:{l:'أقرب مباراة',g:'t'},ba:{l:'قبل وبعد',g:'t',need:2},
   shot:{l:'أحلى لقطة',g:'s',need:1},light:{l:'لقطة خفيفة',g:'s',need:1},card:{l:'بطاقة اللاعب',g:'c'}};
 const AFTER=Object.keys(DZ),DZG=[['p','اللاعبين'],['t','البطولة'],['s','اللقطات'],['c','بطاقات اللاعبين']];
 const glassT=t=>t==='winner'||t==='card';
 /* مكتبة صور كل بطولة: محفوظة في IndexedDB على هذا الجهاز بس (وضع التجربة له مكتبة لحاله)، ومعها مكان كل صورة ونصوص التصاميم.
    MD.use[key]=رقم الصورة، MD.adj[key][المقاس]={k,u,v}: k=1 تعبّي الإطار، وأقل منها تطلع الصورة كاملة. u,v = نقطة الصورة اللي في نص الإطار */
-const mdNew=sid=>({sid,ready:false,lib:[],use:{},adj:{},tx:{},who:{},pick:{}});let MD=mdNew(null);
+const mdNew=sid=>({sid,ready:false,lib:[],use:{},adj:{},tx:{},who:{},pick:{},sz:{}});let MD=mdNew(null);
 const mdOpen=()=>mdOpen.p||(mdOpen.p=new Promise((ok,no)=>{const r=indexedDB.open(DEMO?'padel-media-demo':'padel-media',1);
   r.onupgradeneeded=()=>{r.result.createObjectStore('ph',{keyPath:'id'}).createIndex('sid','sid');r.result.createObjectStore('set',{keyPath:'sid'})};
   r.onsuccess=()=>{const d=r.result;d.onversionchange=()=>{d.close();mdOpen.p=null};d.onclose=()=>{mdOpen.p=null};ok(d)};r.onerror=()=>no(r.error)}).catch(e=>{mdOpen.p=null;throw e}));
@@ -588,8 +588,8 @@ const mdPh=r=>({id:r.id,w:r.w,h:r.h,cv:null,bg:null,ld:null,blob:new Blob([r.buf
 const phFree=x=>{if(x.cv){x.cv.width=x.cv.height=0;x.cv=null}};
 function mdLoad(s){if(MD.sid===s.id)return MD.wait;MD.lib.forEach(x=>{phFree(x);URL.revokeObjectURL(x.th)});ppOv=null;const M=MD=mdNew(s.id);
   return M.wait=(async()=>{try{const[set,L]=await Promise.all([mdTx('set','readonly',o=>o.get(s.id)),mdTx('ph','readonly',o=>o.index('sid').getAll(s.id))]);
-    if(set)['use','adj','tx','who','pick'].forEach(k=>{M[k]=set[k]||{}});M.lib=(L||[]).sort((a,b)=>a.at-b.at).map(mdPh)}catch(e){console.error(e)}M.ready=true})()}
-const mdSave=()=>{const{sid,use,adj,tx,who,pick}=MD;if(sid)mdTx('set','readwrite',o=>o.put(JSON.parse(JSON.stringify({sid,use,adj,tx,who,pick})))).catch(e=>console.error(e))};
+    if(set)['use','adj','tx','who','pick','sz'].forEach(k=>{M[k]=set[k]||{}});M.lib=(L||[]).sort((a,b)=>a.at-b.at).map(mdPh)}catch(e){console.error(e)}M.ready=true})()}
+const mdSave=()=>{const{sid,use,adj,tx,who,pick,sz}=MD;if(sid)mdTx('set','readwrite',o=>o.put(JSON.parse(JSON.stringify({sid,use,adj,tx,who,pick,sz})))).catch(e=>console.error(e))};
 const jpg=(c,q)=>new Promise(r=>c.toBlob(r,'image/jpeg',q));
 /* صورة صورة، ونقفل كل وحدة قبل اللي بعدها، عشان ذاكرة الآيفون */
 async function mdAdd(files){const M=MD,ids=[];let bad=0,lost=0;M.busy=[0,files.length];phStrip();
@@ -613,7 +613,9 @@ function mdDel(id){const x=MD.lib.find(p=>p.id===id);if(!x)return;MD.lib=MD.lib.
 const phOf=(t,s,pid,i)=>{if(!s||MD.sid!==s.id)return null;const k=mdKey(t,pid,i),p=MD.use[k]&&MD.lib.find(x=>x.id===MD.use[k]);
   return p?{p,w:p.w,h:p.h,get cv(){return p.cv},get bg(){return p.bg},get adj(){return MD.adj[k]||(MD.adj[k]={})}}:null};
 const picsOf=(t,s,pid)=>t==='ba'?[phOf(t,s,pid,0),phOf(t,s,pid,1)]:[phOf(t,s,pid)];
-const dzOpt=(t,s,pid)=>{const[a,b]=picsOf(t,s,pid);return{s,pid,photo:a,photo2:b,tx:MD.tx[t]||{},who:MD.who[t],pick:MD.pick[t]}};
+const dzOpt=(t,s,pid)=>{const[a,b]=picsOf(t,s,pid);return{s,pid,photo:a,photo2:b,tx:MD.tx[t]||{},who:MD.who[t],pick:MD.pick[t],sz:MD.sz[t]}};
+/* حجم المحتوى فوق الصورة: نسبة اللوح من ارتفاع التصميم. الدرجة 0 شريط قصير، والأصل 1 */
+const GSZ=[0,.37,.44,.51,.58],GSZ0=1,gszOf=v=>v==null?GSZ0:Math.max(0,Math.min(GSZ.length-1,v)),gszT=t=>t==='path'||t==='jump';
 const dzMiss=(t,s,pid)=>{const n=(DZ[t]||{}).need||0;return picsOf(t,s,pid).filter(Boolean).length<n?(n>1?'اختر الصورتين أول':'اختر الصورة أول'):t==='quote'&&!((MD.tx.quote||{}).q||'').trim()?'اكتب جملة الفائز أول':''};
 /* الصور ما تبقى كلها مفتوحة: نفتح اللي تنرسم بس، والباقي JPEG */
 const phB=x=>x.p||x;
@@ -662,6 +664,26 @@ const mKey=x=>x.ri+'_'+x.mi;
 function bestDuos(s){const rk={};rankFor(s).arr.forEach((o,i)=>(o.team||[o.id]).forEach(id=>{rk[id]=i}));const M={};
   closeMatches(s).filter(x=>x.d>0).forEach(x=>{const ti=x.sc[0]>x.sc[1]?0:1,t=x.m[ti],k=t.map(id=>pn(s,x.ri,id)).sort().join('+'),v=Object.assign({ti,t,r:t.reduce((a,id)=>a+(rk[id]||0),0)},x);if(!M[k]||v.d>M[k].d)M[k]=v});
   return Object.values(M).sort((a,b)=>b.d-a.d||Math.max(...b.sc)-Math.max(...a.sc)||a.r-b.r)}
+/* الجولات اللي فيها نتايج، ومركز كل واحد بعد كل جولة (المتعادلين لهم نفس المركز، وآخر نقطة = الترتيب النهائي). في الفرق الثابتة الواحد = فريق */
+const playedR=s=>s.schedule.map((r,ri)=>ri).filter(ri=>s.schedule[ri].m.some((m,mi)=>s.scores[ri+'_'+mi]));
+function rankRuns(s){const R=playedR(s),fx=s.mode==='fixed',fin=rankFor(s).arr.filter(o=>o.mp&&!o.out),P={};fin.forEach(o=>P[o.id]=[]);
+  R.forEach((ri,k)=>{const last=k===R.length-1,{arr,eq}=last?rankFor(s):rankFor(Object.assign({},s,{schedule:s.schedule.slice(0,ri+1)})),L=arr.filter(o=>o.mp&&!o.out),v=o=>eq?o.pts:o.avg,
+      same=(a,b)=>fx?a.w===b.w&&a.diff===b.diff&&a.pts===b.pts:v(a)===v(b)&&(isT(s)?a.w===b.w:a.diff===b.diff&&a.w===b.w);
+    fin.forEach(o=>{const i=L.findIndex(x=>x.id===o.id);P[o.id].push(i<0?null:last?i+1:1+L.findIndex(x=>same(x,L[i])))})});
+  return{R,fin,P}}
+/* أكبر قفزة: من أبعد مركز وصله إلى مركزه النهائي. عند التساوي نقدّم غير الفائز، ثم الأعلى ترتيباً */
+function bigJumps(s){const{R,fin,P}=rankRuns(s);return fin.map((o,i)=>{const p=P[o.id],from=Math.max(...p.filter(Boolean)),k=p.lastIndexOf(from);return{id:o.id,o,from,to:i+1,ri:R[k],d:from-i-1}}).filter(x=>x.d>0).sort((a,b)=>b.d-a.d||(a.to===1)-(b.to===1)||a.to-b.to)}
+/* مشوار الفائز: كل جولة بشريكه ونتيجتها ومجموعه لين وقتها، بنفس حساب الترتيب */
+function winRuns(s){const w=rankFor(s).arr.filter(o=>o.mp&&!o.out)[0];if(!w)return null;const ids=w.team||[w.id];let sum=0;
+  return{w,rows:playedR(s).map(ri=>{const r=s.schedule[ri],mi=r.m.findIndex(m=>m.some(t=>ids.every(id=>t.includes(id)))),sc=mi>=0&&s.scores[ri+'_'+mi];if(!sc)return{ri,rest:1,sum};
+    const m=r.m[mi],ti=ids.every(id=>m[0].includes(id))?0:1,sb=w.team?null:subOf(s,ri,w.id),a=+sc[ti],got=!sb?a:sb.w?0:s.absent!=null?s.absent:subPts(sb,a);sum+=got;
+    return{ri,a,b:+sc[1-ti],got,sum,sb,mate:m[ti].filter(id=>!ids.includes(id)).map(id=>pn(s,ri,id)),op:m[1-ti].map(id=>pn(s,ri,id))}})}}
+const ORDM=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر','الثالث عشر','الرابع عشر','الخامس عشر','السادس عشر','السابع عشر','الثامن عشر','التاسع عشر','العشرين'],ordM=n=>ORDM[n-1]||'المركز '+n;
+const W_PL=['مركز واحد','مركزين','مراكز','مركز'];
+/* تصميم ما له معنى بنتايج هالبطولة ما ينعرض */
+const dzHas=(s,k)=>k==='duo'?bestDuos(s).length>0:k==='jump'?bigJumps(s).length>0:k==='race'?playedR(s).length>2&&rankFor(s).arr.filter(o=>o.mp&&!o.out).length>2:k!=='path'||playedR(s).length>1;
+/* «بكرة نلعب»: ويوم البطولة نفسه تصير «اليوم نلعب» */
+const daysTo=v=>Math.round((dayT(v)-dayT(ymdOf(new Date())))/864e5);
 /* ستوري المقاعد: كم باقي ينحسب من التسجيل، وتعديلك باليد يبقى لين يتغير التسجيل أو العدد أو التاريخ */
 const SEAT_MAX=60;
 function seatsSync(){const P=PP||(PP=ppLoad()),cap=regCap(),n=((grp().reg&&grp().reg.list)||[]).length,k=[P.date,cap,n].join('|');if(P.leftK!==k){P.leftK=k;P.left=String(Math.max(0,cap-n));ppSave()}}
@@ -674,8 +696,14 @@ const seatsRow=(n,w)=>{const p=Math.min(78,w/n);return n>20?[]:Array.from({lengt
 /* حبيبات خفيفة للأرضية والكورة، ثابتة بكل رسمة. بدون filter لأن كانفس سفاري ما يدعمه */
 function seatsGrain(rgb,amt,cell){const M=seatsGrain.m=seatsGrain.m||{},id=rgb+'';if(M[id])return M[id];const k=256,c=document.createElement('canvas');c.width=c.height=k;const g=c.getContext('2d'),d=g.createImageData(k,k);let q=9;for(let i=0;i<k*k;i++){q=q*48271%2147483647;const v=q/2147483647;d.data.set([...rgb,v*v*amt*255],i*4)}g.putImageData(d,0,0);const o=document.createElement('canvas');o.width=o.height=k*cell;const h=o.getContext('2d');h.imageSmoothingQuality='high';h.drawImage(c,0,0,k*cell,k*cell);return M[id]=o}
 function seatsRing(g,x,y,r,lw){const u=2*Math.PI*r/10;g.fillStyle='rgba(205,235,75,.14)';g.beginPath();g.arc(x,y,r,0,7);g.fill();g.strokeStyle='#CDEB4B';g.lineWidth=lw;g.lineCap='round';g.setLineDash([u*.555,u*.445]);g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.stroke();g.setLineDash([])}
-function seatsArt(g,W,H,n){const m=88,INK='#10263B',SAND='#F6F1E7',LIME='#CDEB4B',at=f=>{g.save();g.translate(545,770);g.rotate(-14*Math.PI/180);f();g.restore()},L=seatsSpots(n);
-  const soft=(x,y,R,a)=>{const q=g.createRadialGradient(x,y,R*.55,x,y,R*1.3);q.addColorStop(0,`rgba(4,16,28,${a})`);q.addColorStop(1,'rgba(4,16,28,0)');g.fillStyle=q;g.beginPath();g.arc(x,y,R*1.3,0,7);g.fill()};
+function seatsBall(g,x,y,b,rot){const X=x+b*.55,Y=y+b*.7,h=g.createRadialGradient(X,Y,b*.55,X,Y,b*1.3);h.addColorStop(0,'rgba(4,16,28,.5)');h.addColorStop(1,'rgba(4,16,28,0)');g.fillStyle=h;g.beginPath();g.arc(X,Y,b*1.3,0,7);g.fill();
+  g.save();g.translate(x,y);const q=g.createRadialGradient(-b*.28,-b*.4,0,-b*.28,-b*.4,b*1.6);q.addColorStop(0,'#EEFF8E');q.addColorStop(.45,'#CDEB4B');q.addColorStop(1,'#7F9A1E');g.beginPath();g.arc(0,0,b,0,7);g.fillStyle=q;g.fill();g.fillStyle=g.createPattern(seatsGrain([64,82,5],.3,1.5),'repeat');g.fill();
+  g.rotate(rot*Math.PI/180);g.globalAlpha=.92;g.strokeStyle='#FBFFE6';g.lineWidth=b*.085;g.lineCap='butt';g.beginPath();[-1,1].forEach(k=>{g.moveTo(k*b*.72,-b*.69);g.bezierCurveTo(k*b*.1,-b*.45,k*b*.1,b*.45,k*b*.72,b*.69)});g.stroke();g.restore()}
+/* أرضية الملعب بدون خطوط، ورا تصاميم الأرقام. fade = وين يبدا مكان الكتابة */
+function turf(g,W,H,top,fade){const ink=a=>`rgba(16,38,59,${a})`;g.fillStyle='#1D6E9F';g.fillRect(0,0,W,H);g.fillStyle=g.createPattern(seatsGrain([0,13,31],.2,1.5),'repeat');g.fillRect(0,0,W,H);
+  const v=g.createRadialGradient(W/2,fade*.55,H*.25,W/2,fade*.55,H*.8);v.addColorStop(0,ink(0));v.addColorStop(1,ink(.7));g.fillStyle=v;g.fillRect(0,0,W,H);
+  const d=g.createLinearGradient(0,0,0,H);[[0,1],[top*.5,.88],[top+70,0],[fade-120,0],[fade,.97],[H,1]].forEach(([y,a])=>d.addColorStop(Math.min(1,y/H),ink(a)));g.fillStyle=d;g.fillRect(0,0,W,H)}
+function seatsArt(g,W,H,n,one){const m=88,INK='#10263B',SAND='#F6F1E7',LIME='#CDEB4B',at=f=>{g.save();g.translate(545,770);g.rotate(-14*Math.PI/180);f();g.restore()},L=one?[one]:seatsSpots(n);
   const line=d=>{g.beginPath();d.forEach(([a,b,c,e])=>{g.moveTo(a*m,b*m);g.lineTo(c*m,e*m)});g.stroke()};
   at(()=>{g.fillStyle='#0F3553';g.fillRect(-10*m,-15*m,20*m,30*m);g.fillStyle='#1D6E9F';g.fillRect(-5*m,-10*m,10*m,20*m);g.fillStyle=g.createPattern(seatsGrain([0,13,31],.2,1.5),'repeat');g.fillRect(-10*m,-15*m,20*m,30*m);
     g.strokeStyle=SAND;g.lineWidth=9;line([[-5,-6.95,5,-6.95],[-5,6.95,5,6.95],[0,-7.2,0,7.2]]);g.globalAlpha=.7;g.strokeStyle='#BFE3F5';g.lineWidth=12;g.strokeRect(-5*m,-10*m,10*m,20*m);g.globalAlpha=1;
@@ -683,11 +711,10 @@ function seatsArt(g,W,H,n){const m=88,INK='#10263B',SAND='#F6F1E7',LIME='#CDEB4B
     g.fillStyle=SAND;g.fillRect(-5.2*m,-9,10.4*m,18);g.fillStyle='#0B1A29';[-5.2,5.2].forEach(x=>{g.beginPath();g.arc(x*m,0,16,0,7);g.fill()})});
   const ink=a=>`rgba(16,38,59,${a})`,v=g.createRadialGradient(0,0,0,0,0,.7);v.addColorStop(0,ink(0));v.addColorStop(1,ink(.75));g.save();g.scale(W,H);g.translate(.45,.4);g.fillStyle=v;g.fillRect(-1,-1,2,2);g.restore();
   const d=g.createLinearGradient(0,0,0,H);[[0,1],[.17,.9],[.27,0],[.56,0],[.665,.97],[1,1]].forEach(([o,a])=>d.addColorStop(o,ink(a)));g.fillStyle=d;g.fillRect(0,0,W,H);
-  const felt=g.createPattern(seatsGrain([64,82,5],.3,1.5),'repeat'),rot=[-25,95,40,10];
+  const rot=[-25,95,40,10];
   at(()=>L.forEach(([x,y,ring],i)=>{x*=m;y*=m;
     if(ring){seatsRing(g,x,y,100,9);return}
-    const b=69;soft(x+b*.55,y+b*.7,b,.5);g.save();g.translate(x,y);const q=g.createRadialGradient(-b*.28,-b*.4,0,-b*.28,-b*.4,b*1.6);q.addColorStop(0,'#EEFF8E');q.addColorStop(.45,LIME);q.addColorStop(1,'#7F9A1E');g.beginPath();g.arc(0,0,b,0,7);g.fillStyle=q;g.fill();g.fillStyle=felt;g.fill();
-    g.rotate(rot[i]*Math.PI/180);g.globalAlpha=.92;g.strokeStyle='#FBFFE6';g.lineWidth=b*.085;g.lineCap='butt';g.beginPath();[-1,1].forEach(k=>{g.moveTo(k*b*.72,-b*.69);g.bezierCurveTo(k*b*.1,-b*.45,k*b*.1,b*.45,k*b*.72,b*.69)});g.stroke();g.restore()}))}
+    const b=one?165:69;seatsBall(g,x,y,b,rot[i])}))}
 async function drawPost(type,fmt,o={}){
   try{await Promise.all([document.fonts.load('700 40px "Thmanyah Sans"'),document.fonts.load('400 30px "Thmanyah Sans"')])}catch(e){}
   const P=PP||(PP=ppLoad()),I=ident(),s=o.s,story=fmt==='story',sq=fmt==='square',W=1080,INK='#10263B',SAND='#F6F1E7',LIME='#CDEB4B',sa=a=>`rgba(246,241,231,${a})`;
@@ -707,7 +734,7 @@ async function drawPost(type,fmt,o={}){
   const T=(t,x,y,{z=32,w=400,col=SAND,al='right',dir='rtl',max=0,min=18}={})=>{t=String(t);g.direction=dir;g.textAlign=al;g.fillStyle=col;if(max){fit(t,max,z,min,w);if(g.measureText(t).width>max){let u=t;while(u.length>1&&g.measureText(u+'…').width>max)u=u.slice(0,-1);t=u+'…'}}else g.font=F(w,z);g.fillText(t,x,y);return g.measureText(t).width};
   const dot=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
   /* o.photo={cv,adj} · o.over: بس اللي فوق الصورة، والصورة تنرسم تحته وهي تتحرك بالإصبع */
-  const NW=['champ','duo','quote','photo','match','ba','shot','light'].includes(type),photo=DZ[type]&&(o.photo||o.photo2),glass=photo&&glassT(type),gh=photo||NW;
+  const NW=['champ','duo','quote','photo','match','ba','shot','light'].includes(type)||(type==='jump'||type==='path')&&!!o.photo,photo=DZ[type]&&(o.photo||o.photo2),glass=photo&&glassT(type),gh=photo||NW;
   if(photo&&!o.over)await phUse(o.photo,o.photo2);
   /* النصوص اللي تتعدل بالضغط: ET يرسم النص (أو تعديله) ويسجل مكانه في c.tx. HT نفسه وفيه كلمات بلون الكورة */
   const tx=o.tx||{};c.tx=[];const wOf=(t,z,w)=>{g.font=F(w,z);return g.measureText(t).width};
@@ -736,13 +763,22 @@ async function drawPost(type,fmt,o={}){
   hdr();
   if(I.handle&&!gh)T(I.handle,X,bot,{z:type==='card'&&story?32:24,col:sa(.55),al:'left',dir:'ltr'});
   const done=()=>o.over||o.raw?c:new Promise(r0=>{const r=b=>{if(o.thumb)o.thumb(c);r0(b)};photo?c.toBlob(r,'image/jpeg',.92):/sched|plog/.test(type)?c.toBlob(r,'image/jpeg',.95):c.toBlob(r,'image/png')});
+  const brandTop=y=>{const xr=W-68;g.strokeStyle=SAND;g.lineWidth=5.4;rr(xr-55.3,y-26.3,52.6,52.6,13);g.stroke();g.fillStyle=SAND;g.fillRect(xr-31.7,y-29,5.4,58);dot(xr-29,y,16,INK);dot(xr-29,y,10.7,LIME);
+    T(I.name||'نقطة',xr-74,y+15,{z:44,w:700,max:460,min:28});if(I.handle)T(I.handle,68,y+10,{z:27,al:'left',dir:'ltr',max:330,min:16})};
   /* ---- ستوري المقاعد: «باقي مقاعد» بعدد أو بدون، و«اكتمل العدد» إذا صفر. الكتابة بين 270 و1540 عشان أزرار إنستقرام ما تغطيها ---- */
   if(type==='seats'){const n=seatsN(P),full=!n,xr=W-68,w0=W-136,d=ppDate(P.date),day=d?`${d.wd} ${d.day} ${d.month}`:'',at=P.tstart?P.tstart+' مساءً':'',ven=(P.venue||'').trim(),J=a=>a.filter(Boolean).join(' · ');
     seatsArt(g,W,H,full?0:P.leftOn?n:null);if(!full&&P.leftOn)seatsRow(n,w0).forEach(([dx,q])=>seatsRing(g,xr-dx,1117,q,q*.23));
-    g.strokeStyle=SAND;g.lineWidth=5.4;rr(xr-55.3,282.7,52.6,52.6,13);g.stroke();g.fillStyle=SAND;g.fillRect(xr-31.7,280,5.4,58);dot(xr-29,309,16,INK);dot(xr-29,309,10.7,LIME);
-    T(I.name||'نقطة',xr-74,324,{z:44,w:700,max:460,min:28});if(I.handle)T(I.handle,68,319,{z:27,al:'left',dir:'ltr',max:330,min:16});
+    brandTop(309);
     const a=full?'اكتمل':'باقي',b=full?'العدد':P.leftOn?seatsTxt(n):'مقاعد',z=fit(a+' '+b,w0,158,90,700);T(a,xr,1319,{z,w:700});T(b,xr-g.measureText(a+' ').width,1319,{z,w:700,col:LIME});
     T(full?'بطولة '+day:J([day,at,ven.split('،')[0]]),xr,1464,{z:42,w:700,max:w0,min:26});const l2=full?J([at,ven]):'التسجيل برسالة خاصة على حسابنا';if(l2)T(l2,xr,1530,{z:36,col:sa(.88),max:w0,min:24});
+    return await done()}
+  /* ---- ستوري قبل البطولة بيوم: الوقت والمكان من «إعلان بطولة» ---- */
+  if(type==='tmrw'){const xr=W-68,w0=W-136,d=ppDate(P.date),[vn,...vr]=(P.venue||'').split('،').map(x=>x.trim()).filter(Boolean),a=daysTo(P.date)===0?'اليوم':'بكرة',b='نلعب';
+    seatsArt(g,W,H,0,[1.35,-2.1]);brandTop(309);
+    const z=fit(a+' '+b,w0,190,90,700);T(a,xr,1190,{z,w:700});T(b,xr-g.measureText(a+' ').width,1190,{z,w:700,col:LIME});if(d)T(`${d.wd} ${d.day} ${d.month}`,xr,1284,{z:46,w:700,max:w0});
+    const L=[['الوقت',P.tstart||'','مساءً',1],['المكان',vn||'',vr.join('، ')]].filter(x=>x[1]),bw=(w0-20*(L.length-1))/L.length,h=196;
+    L.forEach(([k,v,u,hl],i)=>{const x=xr-bw-i*(bw+20),y=1336,c2=hl?'rgba(16,38,59,.8)':sa(.8);g.fillStyle=hl?LIME:'#1D3A54';rr(x,y,bw,h,30);g.fill();T(k,x+bw-32,y+52,{z:32,col:c2});
+      if(hl){const vw=T(v,x+bw-32,y+148,{z:92,w:700,col:INK,max:bw-190});T(u,x+bw-32-vw-16,y+146,{z:42,w:700,col:INK,max:bw-64-vw-16})}else{T(v,x+bw-32,y+(u?112:132),{z:52,w:700,max:bw-64,min:24});if(u)T(u,x+bw-32,y+164,{z:34,col:c2,max:bw-64,min:20})}});
     return await done()}
   /* وسام الحضور: ملعب صغير ورقم البطولة في نصه */
   const medal=(x,y,w,h,col,n)=>{const H=h*210/178,lw=Math.round(H*.045),cr=H*.2,cx=x+w/2,cy=y+h/2;g.strokeStyle=col;g.lineWidth=lw;rr(x+lw/2,y+lw/2,w-lw,h-lw,H*.09);g.stroke();g.fillStyle=col;g.fillRect(x+lw/2,cy-lw/2,w-lw,lw);
@@ -838,6 +874,65 @@ async function drawPost(type,fmt,o={}){
   if(type==='nums'&&photo){const b=phBox('nums',fmt),gr=g.createLinearGradient(0,b.h-190,0,b.h);gr.addColorStop(0,'rgba(16,38,59,0)');gr.addColorStop(1,INK);g.fillStyle=gr;g.fillRect(0,b.h-190,W,190.5);g.fillStyle=INK;g.fillRect(0,b.h,W,H-b.h);
     const M=closeMatches(s).length,n=s.players.length,r=doneCount(s),nn=isT(s)?evName(s):'لعب اليوم',ty=b.h+(sq?48:72),y=ty+(sq?36:50),h=story?340:sq?H-60-y:H-74-y,bw=(CW+48-40)/3;HT('t',nn+' بالأرقام','بالأرقام',R+24,ty,{z:sq?66:78,max:CW+48});
     const wd=(k,a)=>k>=3&&k<=10?a[2]:a[3];[[n,n>10?'لاعب':'لاعبين'],[r,wd(r,W_RD)],[M,wd(M,W_MT)]].forEach(([v,l],i)=>{const x=R+24-bw-i*(bw+20);g.fillStyle=sa(.08);rr(x,y,bw,h,36);g.fill();T(String(v),x+bw/2,y+h*.62,{z:Math.round(h*.58),w:700,col:LIME,al:'center',max:bw-40});T(l,x+bw/2,y+h*.87,{z:sq?38:44,al:'center'})});return await done()}
+
+  /* ---- تصاميم الأرقام على أرضية الملعب: عنوان صغير فوق، الرسمة، ثم الاسم والسطور تحت ---- */
+  const NB=(title,sub,k='')=>{const Z=story?{b:309,t:424,y0:570,y1:1236,h:1412,z:112,s:48}:sq?{b:68,t:160,y0:262,y1:742,h:896,z:86,s:38}:{b:89,t:236,y0:360,y1:876,h:1096,z:104,s:46};Z.xr=W-68;Z.w=W-136;turf(g,W,H,Z.b,Z.h-66);brandTop(Z.b);
+    ET('k'+k,title,Z.xr,Z.t,{z:sq?52:60,w:700,col:LIME,max:620});ET('d',(isT(s)?'بطولة ':'لعب ')+fmtDate(sDay(s),{day:'numeric',month:'long'})+(sub?' · '+sub:''),Z.xr,Z.t+(sq?44:52),{z:sq?30:34,max:620});
+    Z.end=(t,hl,L,k='')=>{HT('t'+k,t,hl,Z.xr,Z.h,{z:Z.z,max:Z.w});L.filter(Boolean).forEach((x,i)=>ET('s'+i+k,x,Z.xr,Z.h+Z.s*((sq?1.8:1.62)+i*1.42),{z:Z.s,max:Z.w,min:24}))};return Z};
+  /* نفس العناصر ومعها صورة اللاعب في لوح تحت. الكبير: الكتابة فوق والرسمة تحتها بالعرض. القصير: الكتابة يمين والرسمة يسار. draw ياخذ مكان الرسمة */
+  const GP=({k,sub,n,hl,L,key=''},draw)=>{const lv=gszOf(o.sz),dt=(isT(s)?'بطولة ':'لعب ')+fmtDate(sDay(s),{day:'numeric',month:'long'})+(sub?' · '+sub:'');L=L.filter(Boolean);
+    if(lv){const h=H*(GSZ[lv]+(sq?.06:0)),u=Math.min(1.45,1+(h/486-1)*.55),{xl,xr,w0,b}=glOpen(h/glQ(fmt)),Y=v=>b.y+v*u,z=v=>Math.round(v*u);
+      const kw=ET('k'+key,k,xr,Y(52),{z:z(36),w:700,col:LIME,max:w0*.5});ET('d',dt,xl,Y(51),{z:z(25),col:sa(.9),al:'left',max:w0-kw-24,min:18});
+      const hw=T(hl,xl,Y(131),{z:z(60),w:700,col:LIME,al:'left',max:w0*.48,min:34});NT('n'+key,n,xr,Y(110),w0-hw-30,{z:z(62),mh:z(84),one:40});
+      L.forEach((t,i)=>ET('s'+i+key,t,xr,Y(180+i*38),{z:z(28),max:w0,min:20}));/* الرسمة تطلع لجنب السطور: العالي منها يسار والسطور يمين */
+      draw({x0:xl,x1:xr,y0:Y(158),y1:b.y+b.h-z(58),yn:b.y+b.h-z(22),u,big:1});return}
+    const q0=story?1.25:1,{xl,xr,w0,b}=glOpen((sq?262:276)*(story?1.25/glQ(fmt):1)),Y=v=>b.y+v*q0*(sq?.95:1),cw=story?500:530,mw=w0-cw-26,z=v=>Math.round(v*q0);
+    ET('k'+key,k,xr,Y(44),{z:z(30),w:700,col:LIME,max:mw});ET('d',dt,xr,Y(76),{z:z(22),col:sa(.9),max:mw,min:16});
+    NT('n'+key,n,xr,Y(118),mw,{z:z(52),mh:z(66),one:34});T(hl,xr,Y(188),{z:z(42),w:700,col:LIME,max:mw});L.forEach((t,i)=>ET('s'+i+key,t,xr,Y((L.length>1?220:226)+i*30),{z:z(23),max:mw,min:15}));
+    draw({x0:xl,x1:xl+cw,y0:Y(20),y1:Y(222),yn:Y(254)})};
+  const bar=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+  /* مشوار الفائز: عمود لكل جولة من اليمين، ارتفاعه مجموعه، واللي كسبه في الجولة بلون الكورة */
+  if(type==='path'){const V=winRuns(s),pts=fmtOf(s).count==='pts',per=`${pts?'نقاطه':'أشواطه'} في كل جولة`;if(!V){NB('مشوار الفائز',per);return await done()}
+    const {w,rows}=V,n=rows.length,
+      bars=({cx,sx,y1,k,br,nz,lz,yn})=>{const bw=sx*(photo?.82:.74),x0=cx+(n-1)/2*sx;nz=Math.min(nz,sx*.42);lz=Math.min(lz,bw*(photo?.52:.46));
+        rows.forEach((x,i)=>{const cx=x0-i*sx,h0=(x.sum-(x.got||0))*k,h1=(x.got||0)*k,y=y1-h0-h1;let tipY=y;bar(cx-bw/2,y1-h0,bw,h0,sa(.3));bar(cx-bw/2,y,bw,h1,LIME);
+          const lab=x.rest?'راحة':'+'+x.got,inn=!x.rest&&h1>=lz*1.25;if(!inn)tipY=y-lz*1.3;if(i===n-1)seatsBall(g,cx,tipY-br-4,br,-25);T(lab,cx,inn?y+h1/2+lz*.36:y-lz*.4,{z:x.rest?Math.min(lz,bw*.42):lz,w:700,col:inn?INK:x.rest?SAND:LIME,al:'center',dir:x.rest?'rtl':'ltr'});
+          T(String(x.ri+1),cx,yn||y1+nz*1.4,{z:nz,w:700,col:sa(.85),al:'center'})})};
+    const D=cntW(w.d,['تعادل واحد','تعادلين','تعادلات','تعادل']),WN=cntW(w.w,['فوز واحد','فوزين','انتصارات','فوز']),LS=cntW(w.l,['خسارة وحدة','خسارتين','خسارات','خسارة']),mates=new Set(s.schedule.flatMap((r,ri)=>r.m.flatMap(m=>m)).filter(t=>t.includes(w.id)).flat()),
+      all=!w.team&&!Object.keys(s.subs||{}).some(k=>Object.keys(s.subs[k]||{}).length)&&rows.length===s.schedule.length&&s.players.every(id=>mates.has(id)),tot=`${w.pts} ${unitW(fmtOf(s),w.pts)}`,
+      L=[w.l?[w.w&&WN,w.d&&D,LS].filter(Boolean).join(' و'):`${cntW(w.mp,W_MT)} بدون ولا خسارة`+(w.w&&w.d?`: ${WN} و${D}`:''),!rankFor(s).eq?`معدله ${w.avg.toFixed(1)} في المباراة`:all?'وكل لاعب في البطولة كان شريكه مرة على الأقل':''];
+    if(photo){GP({k:'مشوار الفائز',sub:per,n:ename(s,w),hl:tot,L},Q=>{const u=Q.u||1,sx=Math.min(Q.big?118:72,(Q.x1-Q.x0)/n),br=Q.big?28*u:story?24:19,lz=Math.min(Q.big?34*u:26,sx*.43);bars({cx:Q.x0+sx*n/2,sx,y1:Q.y1,k:(Q.y1-Q.y0-2*br-4-lz*1.3)/Math.max(1,w.pts),br,nz:Q.big?30*u:26,lz,yn:Q.yn})});return await done()}
+    const Z=NB('مشوار الفائز',per);bars({cx:W/2,sx:Math.min(story?116:104,(CW+30)/n),y1:Z.y1,k:(Z.y1-Z.y0-(story?0:sq?-20:-70)-(sq?44:0))/Math.max(1,w.pts),br:sq?46:60,nz:36,lz:34});
+    Z.end(`${ename(s,w)} ${tot}`,tot,L);
+    return await done()}
+  /* صراع الصدارة: مركز الثلاثة الأوائل بعد كل جولة، من اليمين لليسار مثل باقي الرسومات */
+  if(type==='race'){const Z=NB('صراع الصدارة','المركز بعد كل جولة'),{R:RR,fin,P:RP}=rankRuns(s),top3=fin.slice(0,3),N=RR.length;if(top3.length<3||N<2)return await done();
+    const COL=[LIME,SAND,'#FF9E73'],wp=RP[top3[0].id],wn=ename(s,top3[0]);let k=N-1;while(k>0&&wp[k-1]===1)k--;
+    const mxR=Math.max(3,...top3.flatMap(o=>RP[o.id].filter(Boolean))),xr=Z.xr-66,xl=68+262,yt=Z.y0+(sq?14:20),yb=Z.y1-20,sp=(yb-yt)/(mxR-1),px=i=>xr-(xr-xl)*i/(N-1),py=v=>yt+sp*(v-1),nz=Math.min(36,sp*.7),bh=Math.min(sp*.84,80);
+    g.fillStyle='rgba(205,235,75,.16)';rr(56,yt-bh/2,W-112,bh,18);g.fill();
+    for(let v=1;v<=mxR;v++){if(v>1){g.strokeStyle=sa(.18);g.lineWidth=2;g.beginPath();g.moveTo(xl,py(v));g.lineTo(xr,py(v));g.stroke()}T(String(v),Z.xr-14,py(v)+nz*.36,{z:Math.round(nz),w:700,col:sa(v<4?1:.8),al:'center'})}
+    const rz=Math.min(36,(xr-xl)/N*.62);RR.forEach((ri,i)=>T(String(ri+1),px(i),yb+(sq?52:62),{z:rz,w:700,col:sa(.85),al:'center'}));
+    /* المتعادلين في نفس الجولة يطلعون جنب بعض بدل ما يغطي واحد على الثاني */
+    const at=(j,i)=>{const v=RP[top3[j].id][i],G=[0,1,2].filter(q=>RP[top3[q].id][i]===v);return v&&[px(i),py(v)+(G.indexOf(j)-(G.length-1)/2)*Math.min(20,sp*.42)]},lw=sq?8:10,dr=Math.min(15,sp*.28);
+    [2,1,0].forEach(j=>{const Q=RP[top3[j].id].map((v,i)=>at(j,i));g.lineJoin=g.lineCap='round';[['#175A84',lw+8],[COL[j],lw]].forEach(([c0,w])=>{g.strokeStyle=c0;g.lineWidth=w;g.beginPath();let on=false;Q.forEach(q=>{if(!q)return;on?g.lineTo(...q):g.moveTo(...q);on=true});g.stroke()});
+      Q.forEach((q,i)=>{if(!q||!j&&i===N-1)return;dot(...q,dr+4,'#175A84');dot(...q,dr,COL[j])})});
+    const br=Math.min(sq?34:42,sp*.62);seatsBall(g,px(N-1),py(1),br,-25);
+    top3.forEach((o,j)=>{const x=xl-(j?dr:br)-18,mh=Math.min(sp*.92,100);NT('n'+j,ename(s,o),x,py(j+1),x-68,{z:Math.round(Math.min(story?42:38,mh*.7)),mh,one:28})});
+    const from=RR[k]+1,hl=k===0?'متصدر من البداية':k===N-1?'تصدّر بآخر جولة':`تصدّر من الجولة ${from}`;
+    Z.end(`${wn} ${hl}`,hl,[k===0?'مسك الصدارة من أول جولة وما تركها':k===N-1?'خطف الصدارة في آخر لحظة':'مسك الصدارة وما تركها لين النهاية']);
+    return await done()}
+  /* أكبر قفزة: كل عمود مركز، والكورة تنط من أبعد مركز وصله إلى مركزه الأخير */
+  if(type==='jump'){const L=bigJumps(s),x=L.find(z=>z.id===o.pick)||L[0],key=x?x.id:'',kt=!x||x.d===L[0].d?'أكبر قفزة':'قفزة قوية';if(!x){NB(kt,'');return await done()}
+    const up=`صعد ${cntW(x.d,W_PL)}`,sub=`من ${ordM(x.from)} بعد الجولة ${x.ri+1} إلى ${ordM(x.to)}`;
+    const n=x.d+1,steps=({cx,sx,yb,h0,h1,br,nz:nz0})=>{const bw=sx*.76,x0=cx+(n-1)/2*sx,hi=i=>h0+(h1-h0)*i/(n-1),bx=i=>x0-sx*i;
+      for(let i=0;i<n;i++){const e=i===n-1,nz=Math.min(nz0,bw*.62,h0*.6);bar(bx(i)-bw/2,yb-hi(i),bw,hi(i),e?LIME:sa(i?.3:.5));T(String(x.from-i),bx(i),yb-hi(i)+nz*1.12,{z:Math.round(nz),w:700,col:e||!i?INK:SAND,al:'center'})}
+      const b0=Math.min(br,sx*.6),p0=[bx(0),yb-hi(0)-b0-(photo?4:10)],p1=[bx(n-1),yb-hi(n-1)-b0-4],cp=[p0[0]-(p0[0]-p1[0])*.35,p1[1]-b0*.6],pt=t=>[0,1].map(k=>(1-t)**2*p0[k]+2*t*(1-t)*cp[k]+t*t*p1[k]),nd=Math.max(7,Math.round(Math.hypot(p0[0]-p1[0],p0[1]-p1[1])/(photo?26:44))),ds=photo?.6:1;
+      for(let i=1;i<nd;i++){const[a,b]=pt(i/nd);if(Math.hypot(a-p1[0],b-p1[1])<b0*1.4||Math.hypot(a-p0[0],b-p0[1])<b0*1.3)continue;dot(a,b,(4+5*i/nd)*ds,`rgba(205,235,75,${.4+.55*i/nd})`)}
+      seatsRing(g,...p0,b0*.94,b0*.12);seatsBall(g,...p1,b0,-25)};
+    if(photo){GP({k:kt,n:ename(s,x.o),hl:up,L:[`من ${ordM(x.from)} بعد الجولة ${x.ri+1}`,`إلى ${ordM(x.to)} في النهاية`],key},Q=>{const u=Q.u||1,sx=Math.min(Q.big?190:112,(Q.x1-Q.x0)/n),br=Q.big?34*u:story?30:24,h=Q.yn-Q.y0-(Q.big?20*u:0);steps({cx:Q.x0+sx*n/2,sx,yb:Q.yn,h0:h*.3,h1:h-2*br-6,br,nz:Q.big?60*u:42})});return await done()}
+    const Z=NB(kt,'',key),yb=Z.y1+(sq?40:50),br=sq?46:60;steps({cx:W/2,sx:Math.min(210,(CW+30)/n),yb,h0:(yb-Z.y0)*.26,h1:yb-Z.y0-(story?0:sq?-10:-60)-br*.4,br,nz:76});
+    Z.end(`${ename(s,x.o)} ${up}`,up,[sub],key);
+    return await done()}
 
   /* ---- block layouts ---- */
   const B=[],box=(x,y,w,h,k,v)=>{g.fillStyle=sa(.07);rr(x,y,w,h,22);g.fill();T(k,x+w-28,y+40,{z:24,col:sa(.6)});T(v,x+w-28,y+h-26,{z:34,w:700,max:w-56,min:20})};
@@ -957,12 +1052,12 @@ async function imgSheet(title,mk,name,back){openSheet(`<h4>${esc(title)}</h4><p 
   <div style="margin-top:12px">${shareSave('imgshare','imgsave','مشاركة',bs.length)}</div><div style="margin-top:10px">${back?'<button class="btn sec" id="imgback">رجوع</button>':''}<button class="btn sec" data-close="1">إغلاق</button></div>`}
 
 /* ---------- the المنظّم tab ---------- */
-const PPN={announce:'إعلان بطولة',seats:'باقي مقاعد'};AFTER.forEach(k=>{PPN[k]=DZ[k].l});
+const PPN={announce:'إعلان بطولة',seats:'باقي مقاعد',tmrw:'بكرة نلعب'};AFTER.forEach(k=>{PPN[k]=DZ[k].l});
 function rOrg(){if(orgPage==='reg')return regPage();if(orgPage==='tpl')return tplPage();if(orgPage==='all')return galPage();if(orgPage)return ppPage();
   const lt=postTour(),fin=lt&&(lt.finishedAt||lt.created),recent=lt&&(ppSid===lt.id||Date.now()-fin<36*3600e3),I=ident();
   const row=(k,l,sub,dis)=>`<button class="rw orow" data-org="${k}" ${dis?'disabled':''}><span class="gr">${l}${sub?`<div class="sm">${sub}</div>`:''}</span><span class="chev">‹</span></button>`;
   const before=inTour(()=>{const at=active(),sch=at&&isT(at)?at:null,RL=(grp().reg&&grp().reg.list)||[],cap=regCap(),inn=RL.slice(0,cap),nv=vouchers().filter(v=>v.ok).length;
-  return `<div class="sh"><span>قبل البطولة</span></div><div class="grp">${row('reg','التسجيل والدفع',RL.length?`${inn.length} من ${cap} مسجلين · ${inn.filter(e=>e.paid||e.free).length} دفعوا${RL.length>cap?` · ${RL.length-cap} انتظار`:''}`:'قائمة المسجلين والدفع والانتظار')}${row('announce','إعلان بطولة','التاريخ والوقت والمكان بالضغط')}${row('seats','باقي مقاعد','ستوري بعدد المقاعد أو بدونه، و«اكتمل العدد»')}${row('sched','جدول المباريات',sch?'صورة لكل لاعب، وصورة كاملة للقروب':'يشتغل بعد ما تولّد جدول البطولة',!sch)}${row('tpl','الرسائل الجاهزة','الدعوة، طلب الدفع، القوانين، تأكيد المستوى')}${row('vouch','المقاعد المجانية',nv?`${nv} ${nv===1?'لاعب عنده':'لاعبين عندهم'} مقعد مجاني`:'للثاني والثالث، صالحة 4 بطولات')}</div>`;});
+  return `<div class="sh"><span>قبل البطولة</span></div><div class="grp">${row('reg','التسجيل والدفع',RL.length?`${inn.length} من ${cap} مسجلين · ${inn.filter(e=>e.paid||e.free).length} دفعوا${RL.length>cap?` · ${RL.length-cap} انتظار`:''}`:'قائمة المسجلين والدفع والانتظار')}${row('announce','إعلان بطولة','التاريخ والوقت والمكان بالضغط')}${row('seats','باقي مقاعد','ستوري بعدد المقاعد أو بدونه، و«اكتمل العدد»')}${row('tmrw','بكرة نلعب','ستوري قبل البطولة بيوم، بالوقت والمكان')}${row('sched','جدول المباريات',sch?'صورة لكل لاعب، وصورة كاملة للقروب':'يشتغل بعد ما تولّد جدول البطولة',!sch)}${row('tpl','الرسائل الجاهزة','الدعوة، طلب الدفع، القوانين، تأكيد المستوى')}${row('vouch','المقاعد المجانية',nv?`${nv} ${nv===1?'لاعب عنده':'لاعبين عندهم'} مقعد مجاني`:'للثاني والثالث، صالحة 4 بطولات')}</div>`;});
   const PK=pKind(),TK=PK==='tour',both=lastDone('tour')&&lastDone('friendly');
   const after=`<div class="sh"><span>بعد ${TK?'البطولة':'اللعب'}${lt?' · '+esc(TK?lt.name||'بطولة':fmtDate(sDay(lt),{day:'numeric',month:'long'})):''}</span>${lt&&sessions.filter(s=>s.done&&TK===isT(s)).length>1?`<button data-org="pick">${TK?'بطولة ثانية':'جلسة ثانية'}</button>`:''}</div>`+(both?`<div class="seg two wide kseg" style="margin-bottom:10px">${[['tour','بطولة'],['friendly','لعب حبي']].map(([k,l])=>`<button data-ppk="${k}" aria-pressed="${PK===k}">${l}</button>`).join('')}</div>`:'')+(lt?`<div class="grp">${row('all',TK?'صور البطولة':'صور الجلسة','ارفع صورك مرة، والتصاميم تتعبى من النتايج')}</div>`:'<div class="grp"><div class="pend">تظهر هنا بعد ما تنهي أول بطولة أو جلسة، وتتعبى تلقائياً من نتايجها.</div></div>');
   const set=`<div class="sh"><span>الإعدادات</span></div><div class="grp">${row('ident','الهوية',[I.name,I.handle,I.wa].filter(Boolean).map(x=>'<bdi>'+esc(x)+'</bdi>').join(' · '))}${row('roster','اللاعبين',`${roster.length} لاعبين في ${esc(grp().name)}`)}${row('groups','الجماعات',`${groups.length} ${groups.length===1?'جماعة':'جماعات'}`)}${db?'':DEMO?row('demox','الخروج من وضع التجربة','ترجع لبياناتك الحقيقية'):row('demo','وضع التجربة','جرّب المزايا أو اشرحها لأحد ببيانات وهمية، بدون ما تلمس بياناتك')}</div>
@@ -994,25 +1089,27 @@ function ppCtl(){const el=$('#ppctl');if(!el)return;const t=orgPage,P=PP||(PP=pp
   const chips=(lab,k,opts)=>{const cx=(P.cx&&P.cx[k])||[],all=opts.concat(cx.filter(v=>!opts.some(o=>String(o[0])===v)).map(v=>[v,v]));if(PPADD[k]&&P[k]!=null&&P[k]!==''&&!all.some(o=>String(o[0])===String(P[k])))all.push([String(P[k]),String(P[k])]);
     return `<div class="ppg"><div class="ppl">${lab}</div><div class="pchips">${all.map(([v,l])=>`<button dir="auto" data-ppc="${k}" data-v="${esc(v)}" aria-pressed="${String(P[k])===String(v)}">${esc(l)}</button>`).join('')}${PPADD[k]?`<button class="ppadd" data-ppadd="${k}" aria-label="إضافة ${esc(lab)}">+ إضافة</button>`:''}</div></div>`};
   const sat=ppSats().map(v=>{const d=ppDate(v);return[v,`${d.day} ${d.month}`]}),pl=[8,10,12,14,16,18,20].map(n=>[String(n),String(n)]);
-  const when=`<div class="ppg"><div class="ppl">اليوم</div><label class="ppdate"><input type="date" data-ppk="date" min="${ymdOf(new Date())}" value="${esc(P.date||'')}"><span>${(d=>d?esc(d.wd+' '+d.day+' '+d.month):'اختر اليوم')(ppDate(P.date))}</span></label></div>`+chips('البداية','tstart',PP_START.map(x=>[x,x]))+(t==='seats'?'':chips('المدة','tdur',PP_DUR))+chips('المكان','venue',[['رك بادل، الملاعب الخارجية','رك خارجي'],['رك بادل، الملاعب الداخلية','رك داخلي'],['ألترا بادل','ألترا'],['G بادل','G']]);
+  const when=`<div class="ppg"><div class="ppl">اليوم</div><label class="ppdate"><input type="date" data-ppk="date" min="${ymdOf(new Date())}" value="${esc(P.date||'')}"><span>${(d=>d?esc(d.wd+' '+d.day+' '+d.month):'اختر اليوم')(ppDate(P.date))}</span></label></div>`+chips('البداية','tstart',PP_START.map(x=>[x,x]))+(t==='seats'||t==='tmrw'?'':chips('المدة','tdur',PP_DUR))+chips('المكان','venue',[['رك بادل، الملاعب الخارجية','رك خارجي'],['رك بادل، الملاعب الداخلية','رك داخلي'],['ألترا بادل','ألترا'],['G بادل','G']]);
   const fl=(k,l)=>`<label class="rw" style="flex-wrap:wrap"><span class="gr">${l}</span><input class="tin" data-ppk="${k}" style="width:62%" value="${esc(P[k]||'')}" enterkeyhint="done"></label>`;
   const fmtSeg=`<div class="seg two wide" style="margin:14px 0 4px">${[['story','ستوري'],['post','بوست']].concat(AFTER.includes(t)?[['square','مربع']]:[]).map(([k,l])=>`<button data-ppf="${k}" class="${ppF===k?'on':''}" aria-pressed="${ppF===k}">${l}</button>`).join('')}</div>`;
   if(t==='card'){const L=cardIds(s);if(!L.includes(ppPid))ppPid=L[0]}
-  let h=t==='seats'?'':fmtSeg;
+  let h=t==='seats'||t==='tmrw'?'':fmtSeg;
   if(t==='announce')h+=`<div class="grp ppbox">${when}${chips('عدد اللاعبين','players',pl)}${chips('المستوى','level',[['C','C'],['C+','C+'],['B','B'],['مفتوح','مفتوح']])}${chips('الرسوم','fee',[['50 ريال','50'],['75 ريال','75'],['100 ريال','100']])}${chips('جائزة الأول','prize',[['100 ريال','100'],['150 ريال','150'],['200 ريال','200'],['300 ريال','300']])}${chips('الثاني','prize2',[['مشاركة مجانية في بطولة جاية','مشاركة مجانية'],['','بدون']])}${chips('النظام','fmt',[['أمريكانو','أمريكانو'],['مكسيكانو','مكسيكانو']])}</div>
     <details class="ppmore"><summary>تعديل النصوص (اختياري)</summary><div class="grp">${fl('title','العنوان')}${fl('venue','المكان')}${fl('time','الوقت')}${fl('prize','جائزة الأول')}</div></details>`;
   else if(t==='seats'){const n=seatsN(P),L=((grp().reg&&grp().reg.list)||[]).length;h+=`<div class="grp" style="margin-top:14px"><div class="rw"><span class="gr">إظهار العدد<div class="sm">${n?P.leftOn?`مكتوب على الصورة: باقي ${seatsTxt(n)}`:'الصورة تقول «باقي مقاعد» بس':'الباقي صفر، فالصورة تقول «اكتمل العدد»'}</div></span><button class="sw" role="switch" id="ppleft" aria-checked="${!!P.leftOn}" aria-label="إظهار العدد" ${n?'':'disabled'}></button></div>
     <div class="rw"><span class="gr">المقاعد الباقية<div class="sm">${L?`${Math.min(L,regCap())} من ${regCap()} مسجلين`:'صفر يعني «اكتمل العدد»'}</div></span><div class="stp"><b>${n}</b><div class="pill"><button data-ppn="-1" aria-label="أقل" ${n<=0?'disabled':''}>−</button><button data-ppn="1" aria-label="أكثر" ${n>=SEAT_MAX?'disabled':''}>+</button></div></div></div></div><div class="grp ppbox" style="margin-top:14px">${when}</div>`}
+  else if(t==='tmrw'){const n=daysTo(P.date),y=new Date(dayT(P.date)-864e5);h+=`<p class="foot" style="text-align:center">${n===0?'البطولة اليوم، فالصورة تقول «اليوم نلعب».':n===1?'البطولة بكرة، وقتها الحين.':`وقتها يوم ${esc(fmtDate(y.getTime(),{weekday:'long',day:'numeric',month:'long'}).replace('،',''))}، قبل البطولة بيوم.`}</p><div class="grp ppbox" style="margin-top:14px">${when}</div>`}
   else{const pc=(lab,a,k,none)=>`<div class="ppl" style="margin:14px 4px 8px">${lab}</div><div class="pchips">${none?`<button data-dzo="" data-k="${k}" aria-pressed="${!MD[k][t]}">${none}</button>`:''}${a.map(([v,l],i)=>`<button data-dzo="${esc(v)}" data-k="${k}" aria-pressed="${MD[k][t]?MD[k][t]===v:!none&&!i}">${l}</button>`).join('')}</div>`;
     const team=(x,i)=>esc(x.m[i].map(id=>pn(s,x.ri,id)).join(' و')),sc=x=>`<bdi dir="ltr">${esc(Math.max(...x.sc))} – ${esc(Math.min(...x.sc))}</bdi>`;
     if(t==='card')h+=`<div class="ppl" style="margin:14px 4px 8px">اختر اللاعب</div><div class="pchips">${cardIds(s).map(id=>`<button data-ppp="${esc(id)}" aria-pressed="${ppPid===id}">${esc(nm(s,id))}</button>`).join('')}</div><div style="margin-top:12px"><button class="btn sec" id="pplog">البطاقة مع سجل المباريات</button></div>`;
     else if(t==='match')h+=pc('المباراة',closeMatches(s).slice(0,5).map(x=>[mKey(x),`${sc(x)} · ${team(x,0)} ضد ${team(x,1)}`]),'pick');
     else if(t==='duo')h+=pc('الثنائي',bestDuos(s).slice(0,5).map(x=>[mKey(x),`${team(x,x.ti)} · ${sc(x)}`]),'pick');
+    else if(t==='jump')h+=pc('اللاعب',bigJumps(s).slice(0,5).map(x=>[x.id,`${esc(ename(s,x.o))} · من ${x.from} إلى ${x.to}`]),'pick');
     else if(t==='shot')h+=pc('مين في اللقطة؟',cardIds(s).map(id=>[id,esc(nm(s,id))]),'who','بدون اسم');
     if(dzEdited(t))h+='<div style="margin-top:12px"><button class="btn sec" id="dzreset">رجّع الأصل</button></div>'}
   el.innerHTML=h;phStrip()}
 const dzKeys=t=>t==='ba'?['ba:0','ba:1']:[mdKey(t,ppPid)];
-const dzEdited=t=>Object.keys(MD.tx[t]||{}).length||MD.who[t]||MD.pick[t]||dzKeys(t).some(k=>MD.adj[k]&&Object.values(MD.adj[k]).some(a=>a.m));
+const dzEdited=t=>Object.keys(MD.tx[t]||{}).length||MD.who[t]||MD.pick[t]||MD.sz[t]!=null||dzKeys(t).some(k=>MD.adj[k]&&Object.values(MD.adj[k]).some(a=>a.m));
 const mdBusy=()=>MD.busy?`<span class="phn">${LDB}${MD.busy[0]} من ${MD.busy[1]}</span>`:'';
 const phAddT=()=>`<label class="pht padd">${mdBusy()||'<b>+</b>صور'}<input type="file" id="ppphoto" accept="image/*" multiple ${MD.busy?'disabled':''}></label>`;
 let ppSlot=0;
@@ -1020,8 +1117,9 @@ let ppSlot=0;
 function phStrip(){if(orgPage==='all'){const e=$('#glib');if(e)e.innerHTML=glibHTML();return}
   const pc=$('#phct'),t=orgPage,s=postTour();if(!pc||!AFTER.includes(t)||!s)return;if(t!=='ba')ppSlot=0;const pic=phOf(t,s,ppPid,ppSlot),old=pc.querySelector('.phs'),x=old?old.scrollLeft:0;
   pc.innerHTML=`<p class="foot" style="text-align:center">اضغط على الكتابة وعدّلها${pic?'، وحرّك الصورة بإصبعك وكبّرها بإصبعين':''}.</p>`+(pic?`<div class="phz"><button data-phz="-1" aria-label="تصغير الصورة">−</button><button data-phz="1" aria-label="تكبير الصورة">+</button><button data-phz="0">${phAdj(pic,t,ppF,ppSlot).k<.99?'عبّي الإطار':'الصورة كاملة'}</button></div>`:'')+
+    (pic&&gszT(t)?(z=>`<div class="grp" style="margin-top:12px"><div class="rw"><span class="gr">حجم المحتوى</span><div class="stp"><b>${z+1}</b><div class="pill"><button data-gsz="-1" aria-label="تصغير المحتوى" ${z?'':'disabled'}>−</button><button data-gsz="1" aria-label="تكبير المحتوى" ${z<GSZ.length-1?'':'disabled'}>+</button></div></div></div></div>`)(gszOf(MD.sz[t])):'')+
     (t==='ba'?`<div class="seg two wide" style="margin-top:12px">${['صورة قبل','صورة بعد'].map((l,i)=>`<button data-phslot="${i}" class="${ppSlot===i?'on':''}" aria-pressed="${ppSlot===i}">${l}</button>`).join('')}</div>`:'')+
-    `<div class="phs noswipe">${phAddT()}${pic&&!DZ[t].need?'<button class="pht pnone" id="ppnophoto">بدون صورة</button>':''}${MD.lib.map((p,i)=>`<button class="pht" data-phu="${p.id}" aria-label="صورة ${i+1}" aria-pressed="${!!pic&&pic.p===p}"><img src="${p.th}" alt=""></button>`).join('')}</div>`;
+    (DZ[t].np?'':`<div class="phs noswipe">${phAddT()}${pic&&!DZ[t].need?'<button class="pht pnone" id="ppnophoto">بدون صورة</button>':''}${MD.lib.map((p,i)=>`<button class="pht" data-phu="${p.id}" aria-label="صورة ${i+1}" aria-pressed="${!!pic&&pic.p===p}"><img src="${p.th}" alt=""></button>`).join('')}</div>`);
   const n=pc.querySelector('.phs');if(n)n.scrollLeft=x}
 function mdWait(s){if(MD.sid===s.id&&MD.ready)return false;const pg=orgPage;$('#v-org').innerHTML=`<button class="back" data-orgback="1">‹ المنظّم</button><div class="ppv">${LDB}</div>`;
   mdLoad(s).then(()=>{if(orgPage===pg&&tab==='org'&&MD.sid===s.id)render()});return true}
@@ -1070,15 +1168,15 @@ function phDone(){const O=ppOv;if(!O||!O.pic)return;const a=phAdj(O.pic,O.t,O.f,
 /* ---------- كل صور البطولة في صفحة وحدة ---------- */
 const cardIds=s=>rankFor(s).arr.filter(x=>x.mp).flatMap(x=>x.team||[x.id]);
 let galF='story',galSid=null,galOn=new Set(),galC=new Map(),galQ=0,galY=0;
-const galItems=s=>AFTER.filter(k=>k!=='card').map(k=>({id:k,k,l:DZ[k].l,g:DZ[k].g})).filter(x=>x.k!=='duo'||bestDuos(s).length).concat(cardIds(s).map(p=>({id:'card:'+p,k:'card',pid:p,l:nm(s,p),g:'c'})));
-const galKey=(s,x)=>JSON.stringify([s.id,galF,x.id,(x.k==='ba'?['ba:0','ba:1']:[x.id]).map(k=>[MD.use[k],MD.adj[k]&&MD.adj[k][galF]]),MD.tx[x.k],MD.who[x.k],MD.pick[x.k],s.scores,s.subs,s.dec,s.name,s.day,s.players.map(p=>nm(s,p)),ident(),x.pid&&tourCount(s,x.pid),x.k==='champ'&&nextTour(s)]);
+const galItems=s=>AFTER.filter(k=>k!=='card').map(k=>({id:k,k,l:DZ[k].l,g:DZ[k].g})).filter(x=>dzHas(s,x.k)).concat(cardIds(s).map(p=>({id:'card:'+p,k:'card',pid:p,l:nm(s,p),g:'c'})));
+const galKey=(s,x)=>JSON.stringify([s.id,galF,x.id,(x.k==='ba'?['ba:0','ba:1']:[x.id]).map(k=>[MD.use[k],MD.adj[k]&&MD.adj[k][galF]]),MD.tx[x.k],MD.who[x.k],MD.pick[x.k],MD.sz[x.k],s.scores,s.subs,s.dec,s.name,s.day,s.players.map(p=>nm(s,p)),ident(),x.pid&&tourCount(s,x.pid),x.k==='champ'&&nextTour(s)]);
 const galSel=s=>galItems(s).filter(x=>galOn.has(x.id)&&!dzMiss(x.k,s,x.pid));
 const galRdy=(s,x)=>{const c=galC.get(x.id);return c&&c.blob&&c.key===galKey(s,x)?c:null};
 const glibHTML=()=>`<div class="phs noswipe">${phAddT()}${MD.lib.map((p,i)=>`<button class="pht" data-phs="${p.id}" aria-label="صورة ${i+1}"><img src="${p.th}" alt="">${Object.values(MD.use).includes(p.id)?'<i>✓</i>':''}</button>`).join('')}</div><p class="foot">${MD.lib.length?'اضغط على الصورة وحدد وين تنحط. الصور محفوظة على هذا الجهاز بس.':'ارفع الجماعية واللقطات مع بعض، وتبقى محفوظة على هذا الجهاز.'}</p>`;
 function galPage(){const s=postTour();if(!s){orgPage=null;return rOrg()}if(mdWait(s))return;if(galSid!==s.id){galSid=s.id;galOn.clear();galC.clear()}
   const L=galItems(s),tile=x=>{const miss=dzMiss(x.k,s,x.pid),has=picsOf(x.k,s,x.pid).some(Boolean),open=`data-org="${x.k}" ${x.pid?`data-pid="${esc(x.pid)}"`:''}`;
     if(miss)return `<div class="gt"><button class="gti gadd ${galF}" ${open}><b>+</b>${x.k==='quote'?'اكتب جملته':x.k==='ba'?'اختر صورتين':'اختر صورة'}</button><span class="gtn">${x.l}</span></div>`;
-    return `<div class="gt"><button class="gti ${galF}" data-gsel="${esc(x.id)}" aria-pressed="${galOn.has(x.id)}" aria-label="${esc(x.l)}"><span class="gth" data-gth="${esc(x.id)}"></span><i class="gck">✓</i></button><span class="gtn">${esc(x.l)}</span><button class="gto" ${open}>${has?'تعديل':'أضف صورة'}</button></div>`};
+    return `<div class="gt"><button class="gti ${galF}" data-gsel="${esc(x.id)}" aria-pressed="${galOn.has(x.id)}" aria-label="${esc(x.l)}"><span class="gth" data-gth="${esc(x.id)}"></span><i class="gck">✓</i></button><span class="gtn">${esc(x.l)}</span><button class="gto" ${open}>${has||DZ[x.k].np?'تعديل':'أضف صورة'}</button></div>`};
   $('#v-org').innerHTML=`<button class="back" data-orgback="1">‹ المنظّم</button>
   <div class="sh"><span>${isT(s)?'صور البطولة':'صور الجلسة'} · ${esc(sName(s))}</span></div>
   <div id="glib">${glibHTML()}</div>
@@ -1098,7 +1196,7 @@ async function galDraw(){const q=++galQ,s=postTour();if(!s)return;
     if(q!==galQ||orgPage!=='all')return;if(blob){galC.set(x.id,{key:galKey(s,x),blob,cv});galPut(x.id,cv)}galBar();await new Promise(r=>setTimeout(r))}}
 /* صورة من المكتبة ← وين تنحط */
 function phSheet(id){const s=postTour(),p=MD.lib.find(x=>x.id===id);if(!s||!p)return;const ch=(k,l)=>`<button data-pha="${esc(k)}" data-id="${id}" aria-pressed="${MD.use[k]===id}">${esc(l)}</button>`;
-  const D=galItems(s).filter(x=>x.k!=='card').flatMap(x=>x.k==='ba'?[ch('ba:0','قبل'),ch('ba:1','بعد')]:ch(x.k,x.l)).join('');
+  const D=galItems(s).filter(x=>x.k!=='card'&&!DZ[x.k].np).flatMap(x=>x.k==='ba'?[ch('ba:0','قبل'),ch('ba:1','بعد')]:ch(x.k,x.l)).join('');
   openSheet(`<h4>وين تنحط الصورة؟</h4><div class="ppv"><img class="shimg" style="max-height:26vh" src="${p.th}" alt="الصورة"></div>
   <div class="ppl" style="margin:14px 4px 8px">التصاميم</div><div class="pchips">${D}</div><div class="ppl" style="margin:10px 4px 8px">بطاقة لاعب</div><div class="pchips">${cardIds(s).map(q=>ch('card:'+q,nm(s,q))).join('')}</div>
   <div style="margin-top:14px"><button class="btn pri" data-close="1">تم</button><button class="btn dng" data-phd="${id}">حذف الصورة</button></div>`)}
@@ -1146,11 +1244,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(b.id==='syexit'){if(d.sure!=='1'){d.sure='1';b.textContent='متأكد؟';return}syLeave();return}
   if(b.id==='demoexit'){setDemo(false);return}
   if(b.id==='demoreset'){if(d.sure!=='1'){d.sure='1';b.textContent='متأكد؟';return}try{localStorage.setItem('padel-demo-v3',JSON.stringify(demoData()))}catch(err){}location.reload();return}
-  if(d.org){const k=d.org;if(['reg','announce','seats','sched','tpl','vouch'].includes(k))toTour();if(k==='sched'){const s=active();if(s&&isT(s)){pmSel=null;msgSheet()}return}if(k==='ident'){identSheet();return}if(k==='roster'){rosterSheet();return}if(k==='groups'){groupSheet();return}if(k==='pick'){tourPickSheet();return}if(k==='demo'){setDemo(true);return}if(k==='demox'){setDemo(false);return}if(k==='vouch'){vouchSheet();return}
+  if(d.org){const k=d.org;if(['reg','announce','seats','tmrw','sched','tpl','vouch'].includes(k))toTour();if(k==='sched'){const s=active();if(s&&isT(s)){pmSel=null;msgSheet()}return}if(k==='ident'){identSheet();return}if(k==='roster'){rosterSheet();return}if(k==='groups'){groupSheet();return}if(k==='pick'){tourPickSheet();return}if(k==='demo'){setDemo(true);return}if(k==='demox'){setDemo(false);return}if(k==='vouch'){vouchSheet();return}
     if(k==='seats')seatsSync();
     if(k==='reg'||k==='tpl'){orgPage=k;addOpen=false;render();window.scrollTo(0,0);return}
     if(k==='all'){orgPage=k;render();window.scrollTo(0,0);return}
-    if(orgPage==='all')galY=scrollY;if(d.pid)ppPid=d.pid;orgPage=k;ppF=AFTER.includes(k)?galF:k==='seats'?'story':'post';render();window.scrollTo(0,0);return}
+    if(orgPage==='all')galY=scrollY;if(d.pid)ppPid=d.pid;orgPage=k;ppF=AFTER.includes(k)?galF:k==='seats'||k==='tmrw'?'story':'post';render();window.scrollTo(0,0);return}
   if(d.ppk){ppKind=d.ppk;ppSid=null;ppPid=null;ppMi=0;render();return}
   if(d.psid){ppSid=d.psid;ppPid=null;ppMi=0;closeSheet();render();return}
   if(d.tposts){ppSid=d.tposts;{const x=sessions.find(z=>z.id===d.tposts);if(x)ppKind=isT(x)?'tour':'friendly'}ppPid=null;ppMi=0;orgPage='all';tab='org';render();window.scrollTo(0,0);return}
@@ -1164,8 +1262,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.phu){mdSet(postTour(),mdKey(orgPage,ppPid,ppSlot),d.phu);ppCtl();ppDraw();return}
   if(d.phslot){ppSlot=+d.phslot;if(ppOv&&ppOv.pics[ppSlot])ppOv.cur=ppSlot;phStrip();return}
   if(d.dzo!=null){const M=MD[d.k];if(d.dzo&&!(d.k==='pick'&&b===b.parentNode.firstElementChild))M[orgPage]=d.dzo;else delete M[orgPage];mdSave();ppCtl();ppDraw();return}
-  if(b.id==='dzreset'){const t=orgPage;['tx','who','pick'].forEach(k=>delete MD[k][t]);dzKeys(t).forEach(k=>delete MD.adj[k]);mdSave();ppCtl();ppDraw();toast('رجع الأصل');return}
+  if(b.id==='dzreset'){const t=orgPage;['tx','who','pick','sz'].forEach(k=>delete MD[k][t]);dzKeys(t).forEach(k=>delete MD.adj[k]);mdSave();ppCtl();ppDraw();toast('رجع الأصل');return}
   if(b.id==='galshare'||b.id==='galsave'){const s=postTour(),L=galSel(s).map(x=>galRdy(s,x));if(L.length&&L.every(Boolean))(b.id==='galsave'?saveBlob:shareBlob)(L.map(c=>c.blob),'nuqta.png');return}
+  if(d.gsz){const t=orgPage,z=gszOf(gszOf(MD.sz[t])+ +d.gsz);if(z===GSZ0)delete MD.sz[t];else MD.sz[t]=z;mdSave();ppCtl();ppDraw();return}
   if(d.phz){const O=ppOv;if(!O||!O.pic)return;const B=phBox(O.t,O.f,O.cur),m={x:B.w/2,y:B.y+B.h/2},z=+d.phz;if(z)phMove(m,m,z>0?1.2:1/1.2);else{const a=phAdj(O.pic,O.t,O.f,O.cur);O.pic.adj[O.f]=a.k<.99?phCov(O.pic,O.t,B):phFull(O.pic,O.t,O.f,B);phMove(m,m,1)}phDone();return}
   if(d.ppadd){ppAddSheet(d.ppadd);return}
   if(d.ppdel!=null){const P=PP||(PP=ppLoad()),k=ppAddK;if(P.cx&&P.cx[k])P.cx[k]=P.cx[k].filter(v=>v!==d.ppdel);ppSave();ppAddSheet(k);ppCtl();return}
