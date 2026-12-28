@@ -41,7 +41,8 @@ const QS=new URLSearchParams(location.search),VIEWC=(QS.get('w')||'').replace(/\
 (()=>{const j=(QS.get('join')||'').replace(/\D/g,'');try{if(j.length===6){const o=JSON.parse(localStorage.getItem('padel-join')||'null');if(!o||o.code!==j){localStorage.setItem('padel-join',JSON.stringify({code:j,pend:{}}));localStorage.removeItem('padel-join-v1')}}}catch(e){}if(QS.has('join'))history.replaceState(null,'',location.pathname)})();
 const JOIN=VIEWC?null:(()=>{try{const o=JSON.parse(localStorage.getItem('padel-join')||'null');return o&&o.code?o:null}catch(e){return null}})(),GUEST=!!(VIEWC||JOIN);
 if(GUEST)document.documentElement.classList.add('guest');if(VIEWC)document.documentElement.classList.add('viewer');
-const DEMO=!GUEST&&(()=>{try{return localStorage.getItem('padel-demo')==='1'}catch(e){return false}})(),LS=VIEWC?'padel-view-v1':JOIN?'padel-join-v1':DEMO?'padel-demo-v3':'padel-social-v1',LB='padel-lastbackup';
+const DEMO=!GUEST&&(()=>{try{return localStorage.getItem('padel-demo')==='1'}catch(e){return false}})(),PARTNER=GUEST||DEMO?null:(()=>{try{const o=JSON.parse(localStorage.getItem('padel-partner')||'null');return o&&/^[A-Za-z0-9]{24}$/.test(o.k)?o:null}catch(e){return null}})(),LS=VIEWC?'padel-view-v1':JOIN?'padel-join-v1':DEMO?'padel-demo-v3':PARTNER?'padel-partner-v1':'padel-social-v1',LB='padel-lastbackup';
+if(PARTNER)document.documentElement.classList.add('partner');
 if(VIEWC)try{if(localStorage.getItem('padel-view-code')!==VIEWC){localStorage.removeItem(LS);localStorage.setItem('padel-view-code',VIEWC)}}catch(e){} // رابط جديد: ما نعرض بطولة الرابط القديم
 function demoData(){const N=['علي','باقر','حسن','حسين','صادق','العباس','جعفر','موسى','رضا','جواد','هادي','مهدي','قاسم','كاظم','عون','محمد'],roster=N.map((n,i)=>({id:'d'+i,name:n,phone:i<3?'0500000000':''}));
   const mk=(k,n,days,done)=>{const ids=roster.slice(0,n).map(p=>p.id),names={};ids.forEach(id=>names[id]=roster.find(p=>p.id===id).name);const c=Math.floor(n/4),t=Date.now()-days*864e5;
@@ -52,10 +53,10 @@ function demoData(){const N=['علي','باقر','حسن','حسين','صادق',
 function setDemo(on){try{if(on){localStorage.setItem('padel-demo','1');if(!localStorage.getItem('padel-demo-v3'))localStorage.setItem('padel-demo-v3',JSON.stringify(demoData()))}else localStorage.removeItem('padel-demo')}catch(e){}location.reload()}
 function migrate(d){if(Array.isArray(d.groups))return{groups:d.groups,sessions:d.sessions||[]};if(Array.isArray(d.roster))return{groups:defaultGroups(d.roster),sessions:(d.sessions||[]).map(x=>({...x,gid:x.gid||'g1'}))};return{groups:[],sessions:[]}}
 function lsLoad(){let raw=null;try{raw=localStorage.getItem(LS);if(DEMO&&!raw)localStorage.setItem(LS,raw=JSON.stringify(demoData()));const m=migrate(raw?JSON.parse(raw):{});groups=m.groups;allSessions=m.sessions;if(!raw||!JSON.parse(raw).groups)lsSave()}catch(e){/* بيانات ما انقرت: نحفظ نسختها قبل ما يكتب فوقها أول حفظ */try{if(raw&&!localStorage.getItem(LS+'-bad'))localStorage.setItem(LS+'-bad',raw)}catch(x){}groups=defaultGroups();allSessions=[]}applyGroup()}
-function lsSave(){try{localStorage.setItem(LS,JSON.stringify({v:3,groups,sessions:allSessions}))}catch(e){}if(typeof acSoon==='function')acSoon()}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify({v:3,groups,sessions:allSessions}))}catch(e){}if(typeof acSoon==='function')acSoon();if(typeof ptSoon==='function')ptSoon()}
 async function saveGroups(){if(db)await db.doc('app/groups').set({groups});else lsSave()}
 async function saveRoster(){grp().roster=roster;await saveGroups();render();if($('#sheetbg').classList.contains('on')&&$('#sheet [data-roster]'))rosterSheet()}
-async function saveSession(s){if(!s.gid)s.gid=gid;const i=allSessions.findIndex(x=>x.id===s.id);if(i<0)allSessions.unshift(s);else allSessions[i]=s;applyGroup();if(db)await db.doc('sessions/'+s.id).set(s);else lsSave();render()}
+async function saveSession(s){if(!s.gid)s.gid=gid;const i=allSessions.findIndex(x=>x.id===s.id);ptCarry(s,allSessions[i]);if(i<0)allSessions.unshift(s);else allSessions[i]=s;applyGroup();if(db)await db.doc('sessions/'+s.id).set(s);else lsSave();render()}
 async function delSession(id){allSessions=allSessions.filter(s=>s.id!==id);applyGroup();if(db)await db.doc('sessions/'+id).delete();else lsSave();render()}
 function note(t){const n=$('#note');n.textContent=t;n.hidden=!t}
 function toast(t,undo){if(window.UX){if(window.APPUX)APPUX.toasted(t,!!undo);if(undo)UX.undo(t,()=>{const b=document.createElement('button');b.id='undo';b.hidden=true;document.body.append(b);b.click();b.remove()});else UX.toast(t);return}const e=$('#toast');e.innerHTML=esc(t)+(undo?'<button id="undo">تراجع</button>':'');e.classList.toggle('act',!!undo);e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>{e.classList.remove('on','act');if(undo)undoSnap=null},undo?5000:1800)}
@@ -234,16 +235,16 @@ const LDR=()=>LS+'-drafts';let drLast=null;
 const openS=()=>{const seen=new Set();return allSessions.slice().sort((a,b)=>b.created-a.created).filter(s=>{const g=s.gid||'g1';if(s.done||seen.has(g))return false;seen.add(g);return true})};
 const drSig=(s,k)=>{const [r,m]=k.split('_').map(Number),x=s.schedule[r]&&s.schedule[r].m[m];return x?JSON.stringify([x,s.points,s.scores[k]||0]):null};
 function drSave(){if(GUEST||mode!=='local')return;const o={};openS().forEach(s=>{const D=drOf(s),e={};Object.keys(D).forEach(k=>{const g=drSig(s,k);if(g&&D[k])e[k]={v:D[k],g}});if(Object.keys(e).length)o[s.id]=e});
-  const j=JSON.stringify(o);if(j===drLast)return;drLast=j;try{j==='{}'?localStorage.removeItem(LDR()):localStorage.setItem(LDR(),j)}catch(e){}}
+  const j=JSON.stringify(o);if(j===drLast)return;drLast=j;if(typeof ptSoon==='function')ptSoon();try{j==='{}'?localStorage.removeItem(LDR()):localStorage.setItem(LDR(),j)}catch(e){}}
 function drLoad(){if(GUEST)return;let o={};try{o=JSON.parse(localStorage.getItem(LDR())||'{}')}catch(e){}
   openS().forEach(s=>{const D=drOf(s);Object.entries(o[s.id]||{}).forEach(([k,e])=>{if(e&&Array.isArray(e.v)&&e.g===drSig(s,k))D[k]=e.v})})}
-function render(){endMark(active());render0();drSave();if(window.APPUX)APPUX.after(tab)}
+function render(){endMark(active());render0();ptPaint();drSave();if(window.APPUX)APPUX.after(tab)}
 function render0(){
   document.querySelectorAll('.tabs button').forEach(b=>{b.setAttribute('aria-selected',b.dataset.t===tab);b.classList.toggle('on',b.dataset.t===tab)});
   ['play','board','hist','org','me'].forEach(id=>{const v=$('#v-'+id);v.hidden=id!==tab;if(id!==tab)v.innerHTML=''});
   $('#ttl').textContent=TITLES[tab];$('#bar').textContent=TITLES[tab]+(groups.length?' · '+grp().name:'');const gb=$('#gname');if(gb)gb.textContent=groups.length?grp().name:'الجماعات';{const bn=groups.length&&(grp().brand||{}).name;$('#bname').innerHTML=bn?'<b>'+esc(bn)+'</b>':'بادل <b>سوشل</b>'}
   if(mode==='wait'){$('#v-'+tab).innerHTML=`<p class="mute ldc">${LDB}جاري التحميل…</p>`;return}
-  if(!groups.length){$('#v-'+tab).innerHTML=GUEST?syGuestWait():onboard();return}
+  if(!groups.length){$('#v-'+tab).innerHTML=GUEST?syGuestWait():PARTNER?ptWait():onboard();return}
   if((GUEST&&(tab==='hist'||tab==='org'))||(tab==='me'&&!VIEWC)){tab='play';return render0()}
   if(!GUEST)kindSync();
   ({play:rPlay,board:rBoard,hist:rHist,org:rOrg,me:rMe})[tab]();
@@ -533,7 +534,7 @@ function shareText(s){const {arr,eq}=rankFor(s);
 async function copyText(s,b){const t=shareText(s);try{await navigator.clipboard.writeText(t);copied(b);setTimeout(()=>{if(b.isConnected&&$('#sheetbg').classList.contains('on'))closeSheet()},1100)}catch(e){openSheet(`<h4>انسخ النص</h4><p>اضغط مطولاً على النص ثم «نسخ».</p><textarea readonly>${esc(t)}</textarea>`);setTimeout(()=>{const a=$('#sheet textarea');a&&a.select()},300)}}
 
 /* ---------- organizer: posts & settings ---------- */
-const LPP='padel-posts';let ppT='announce',ppF='post',ppURL=null,ppBlob=null,ppTm=null,orgPage=null,ppSid=null,ppPid=null,ppMi=0;
+const LPP=PARTNER?'padel-partner-posts':'padel-posts';let ppT='announce',ppF='post',ppURL=null,ppBlob=null,ppTm=null,orgPage=null,ppSid=null,ppPid=null,ppMi=0;
 const ymdOf=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 function ppSats(){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+(6-d.getDay()+7)%7);const out=[];for(let i=0;i<4;i++){out.push(ymdOf(d));d.setDate(d.getDate()+7)}return out}
 function ppNextSat(){return ppSats()[0]}
@@ -543,7 +544,7 @@ function ppLoad(){let p={};try{p=JSON.parse(localStorage.getItem(LPP)||'{}')}cat
   const P=Object.assign({title:'بطولة نقطة',date:ppNextSat(),tstart:'6:00',tdur:90,time:'6:00 – 7:30 مساءً',venue:'رك بادل، الملاعب الخارجية',level:'C',fee:'50 ريال',prize:'100 ريال',prize2:'مشاركة مجانية في بطولة جاية',players:'8',fmt:'أمريكانو',left:'3',
     brand:'نقطة',tag:'سوشل بادل',handle:'@NuqtaPadel',wa:'',pay:''},p);
   if(!P.date||P.date<ymdOf(new Date()))P.date=ppNextSat();return P}
-let PP=null;const ppSave=()=>{try{localStorage.setItem(LPP,JSON.stringify(PP))}catch(e){}if(typeof acSoon==='function')acSoon()};
+let PP=null;const ppSave=()=>{try{localStorage.setItem(LPP,JSON.stringify(PP))}catch(e){}if(typeof acSoon==='function')acSoon();if(typeof ptSoon==='function')ptSoon()};
 /* one identity for every image: stored on the group (synced), falls back to the old posts settings */
 function ident(){const b=(groups.length&&grp().brand)||{},P=PP||(PP=ppLoad()),pick=(k,pk)=>b[k]!=null?b[k]:P[pk];
   return{name:(b.name||P.brand||'نقطة').trim(),tag:(pick('tag','tag')||'').trim(),handle:(pick('handle','handle')||'').trim(),wa:(pick('wa','wa')||'').trim(),pay:(pick('pay','pay')||'').trim()}}
@@ -1066,7 +1067,7 @@ function rOrg(){if(orgPage==='reg')return regPage();if(orgPage==='tpl')return tp
    <div class="rw"><button class="lnk" id="backup">تنزيل نسخة</button><span class="gr sm" style="text-align:end">${(()=>{let lb=0;try{lb=+localStorage.getItem(LB)||0}catch(e){}return lb?'آخر نسخة: '+fmtDate(lb,{day:'numeric',month:'long'}):'ما فيه نسخة بعد'})()}</span></div>
    <label class="rw" style="cursor:pointer"><span class="lnk" style="display:flex;align-items:center">استرجاع نسخة</span><input type="file" id="restore" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>
    <p class="foot">البيانات محفوظة على هذا الجهاز بس. خذ نسخة كل فترة، وقبل ما تغيّر الجوال.</p>`}`;
-  $('#v-org').innerHTML=(recent?after+before:before+after)+set}
+  $('#v-org').innerHTML=(recent?after+before:before+after)+(PARTNER?'':set)}
 function ppPage(){const t=orgPage,s=postTour();ppT=t;if(AFTER.includes(t)){if(!s){orgPage=null;return rOrg()}if(mdWait(s))return}
   $('#v-org').innerHTML=`<button class="back" data-orgback="1">‹ ${AFTER.includes(t)?isT(s)?'صور البطولة':'صور الجلسة':'المنظّم'}</button>
   <div class="sh"><span>${PPN[t]}${AFTER.includes(t)?' · '+esc(sName(s)):''}</span></div>
@@ -1689,7 +1690,7 @@ document.addEventListener('click',async e=>{
   if(d.gpick){closeSheet();if(backTo){backTo=null;setLG(gid)}if(d.gpick!==gid){switchGroup(d.gpick);window.scrollTo(0,0);toast('الجماعة: '+grp().name)}return}
   if(d.gren){const g=groups.find(x=>x.id===d.gren),row=b.closest('[data-grow]');row.innerHTML=`<form class="gr" data-grenf="${esc(g.id)}" style="display:flex;gap:8px"><input value="${esc(g.name)}" maxlength="24" style="flex:1;border:0;background:var(--fill);border-radius:8px;padding:0 10px;font-size:17px;min-height:36px"><button class="lnk">حفظ</button></form>${isTourG(g)?'':`<button class="lnk" data-gtour="${esc(g.id)}" style="flex-basis:100%;text-align:start">خلّها جماعة البطولة</button>`}`;row.style.flexWrap='wrap';row.querySelector('input').focus();return}
   if(d.gtour){groups.forEach(g=>{if(g.id===d.gtour)g.tour=1;else delete g.tour});await saveGroups();groupSheet();render();return}
-  if(d.gdel){const g=groups.find(x=>x.id===d.gdel),n=allSessions.filter(x=>(x.gid||'g1')===g.id).length;if(d.sure!=='1'){d.sure='1';b.textContent=n?`يحذف ${n} جلسات، تأكيد؟`:'تأكيد';return}
+  if(d.gdel){if((groups.find(x=>x.id===d.gdel)||{}).ptn){toast('ألغِ الشريك أول، من ⚙');return}const g=groups.find(x=>x.id===d.gdel),n=allSessions.filter(x=>(x.gid||'g1')===g.id).length;if(d.sure!=='1'){d.sure='1';b.textContent=n?`يحذف ${n} جلسات، تأكيد؟`:'تأكيد';return}
     const ids=allSessions.filter(x=>(x.gid||'g1')===g.id).map(x=>x.id);groups=groups.filter(x=>x.id!==g.id);allSessions=allSessions.filter(x=>!ids.includes(x.id));
     if(db){for(const id of ids)await db.doc('sessions/'+id).delete()}await saveGroups();if(gid===g.id){gid=null}applyGroup();present=new Set();groupSheet();render();return}
   if(d.hk){histKind=d.hk;render();return}
@@ -1787,7 +1788,7 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('input',e=>{const t=e.target,id=t.id;if(id==='tname')cfg.tname=t.value;
   else if(id==='subname'&&subSel){subSel.name=t.value.trim();const ok=$('#subok');if(ok){ok.disabled=!subSel.name;ok.textContent=subSel.name?'ثبّت البديل':'اختر البديل أولاً'}document.querySelectorAll('[data-subn]').forEach(x=>x.setAttribute('aria-pressed','false'))}});
 document.addEventListener('change',async e=>{if(e.target.id!=='restore')return;const f=e.target.files[0];if(!f)return;
-  f.text().then(t=>{const d=JSON.parse(t);if(d.app!=='padel-social'||!(Array.isArray(d.roster)||Array.isArray(d.groups)))throw 0;const m=migrate(d);groups=m.groups;allSessions=m.sessions;gid=null;applyGroup();present=new Set();drafts={};lsSave();toast('تم استرجاع النسخة');render()}).catch(()=>toast('الملف مو نسخة احتياطية صحيحة'))});
+  f.text().then(t=>{const d=JSON.parse(t);if(d.app!=='padel-social'||!(Array.isArray(d.roster)||Array.isArray(d.groups)))throw 0;const m=migrate(d);if(ptG())ptKeep(m.groups,m.sessions);groups=m.groups;allSessions=m.sessions;gid=null;applyGroup();present=new Set();drafts={};lsSave();toast('تم استرجاع النسخة');render()}).catch(()=>toast('الملف مو نسخة احتياطية صحيحة'))});
 function backup(){const blob=new Blob([JSON.stringify({app:'padel-social',v:3,saved:Date.now(),groups,sessions:allSessions})],{type:'application/json'});
   const d=new Date(),name=`padel-backup-${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}.json`,file=new File([blob],name,{type:'application/json'});
   const done=()=>{try{localStorage.setItem(LB,String(Date.now()))}catch(e){}render()};
@@ -1834,7 +1835,7 @@ function cleanS(raw){const s=clean(raw);['points','total','courts','booked','gam
 async function fsGet(code){const r=await fetch(SYB()+code,{cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw new Error('get '+r.status);return fsDecode(await r.json())}
 async function fsPatch(code,fields,paths){const q=paths.map(x=>'updateMask.fieldPaths='+encodeURIComponent(x)).join('&');const r=await fetch(SYB()+code+'?'+q,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields})});if(!r.ok)throw new Error('patch '+r.status)}
 const syLink=k=>location.origin+location.pathname+'?'+k+'='+(VIEWC||(JOIN&&JOIN.code)||(SY&&SY.code));
-function pubS(s){const o=clone(s);delete o.reg;delete o.money;const n=Object.assign({},o.names||{});[...new Set([...(o.players||[]),...(o.active||[])])].forEach(id=>{if(!n[id])n[id]=nm(s,id)});o.names=n;const g=groups.find(x=>x.id===(s.gid||'g1'))||grp();o._g=g?g.name:'';try{const b=(g&&g.brand)||{},P=PP||(PP=ppLoad());o._b=b.name||ident().name;o._h=b.handle!=null?b.handle:P.handle;o._l=b.tag!=null?b.tag:P.tag}catch(_){}
+function pubS(s){const o=ptStrip(clone(s));delete o.reg;delete o.money;const n=Object.assign({},o.names||{});[...new Set([...(o.players||[]),...(o.active||[])])].forEach(id=>{if(!n[id])n[id]=nm(s,id)});o.names=n;const g=groups.find(x=>x.id===(s.gid||'g1'))||grp();o._g=g?g.name:'';try{const b=(g&&g.brand)||{},P=PP||(PP=ppLoad());o._b=b.name||ident().name;o._h=b.handle!=null?b.handle:P.handle;o._l=b.tag!=null?b.tag:P.tag}catch(_){}
   if(s.done&&isT(s)){o._tc={};s.players.forEach(id=>o._tc[id]=allSessions.filter(x=>x.done&&isT(x)&&(x.gid||'g1')===(s.gid||'g1')&&x.created<=s.created&&x.players.includes(id)).length)}return JSON.stringify(o)}
 async function hostTick(){
   const s0=allSessions.find(x=>x.id===SY.sid);if(!s0){SY=null;sySave();return}
@@ -2034,7 +2035,7 @@ function syStop(){SY=null;sySave()}
 function syLeave(){try{localStorage.removeItem('padel-join');localStorage.removeItem('padel-join-v1')}catch(e){}location.href=location.pathname}
 /* الكود له بطولة؟ بدون نت أو نت ضعيف ما نحكم عليه، ويكمل الانضمام وينتظر النت مثل قبل */
 async function codeLive(c){const a=new AbortController(),t=setTimeout(()=>a.abort(),6000);try{const r=await fetch(SYB()+c,{cache:'no-store',signal:a.signal});if(r.status===404)return false;if(!r.ok)return true;const d=await r.json();return !!(d.fields&&d.fields.s)}catch(e){return true}finally{clearTimeout(t)}}
-function joinSheet(){openSheet(`<h4>الانضمام بكود</h4><p>اكتب الكود اللي يطلع عند المنظّم (6 أرقام).</p><input id="sycode" inputmode="numeric" maxlength="6" placeholder="000000" class="codein" aria-describedby="cerr"><p class="cerr" id="cerr" role="alert"></p><div class="ract"><button class="btn pri" id="syjoin">انضم</button><button class="btn sec" data-close="1">إغلاق</button></div>`);setTimeout(()=>{const i=$('#sycode');i&&i.focus()},80)}
+function joinSheet(){openSheet(`<h4>الانضمام بكود</h4><p>اكتب الكود اللي يطلع عند المنظّم (6 أرقام).</p><input id="sycode" inputmode="numeric" maxlength="6" placeholder="000000" class="codein" aria-describedby="cerr"><p class="cerr" id="cerr" role="alert"></p><div class="ract"><button class="btn pri" id="syjoin">انضم</button><button class="btn sec" data-close="1">إغلاق</button></div><button class="lnk" id="ptjoinq" style="display:block;margin:12px auto 0;min-height:44px">معي كود شريك</button>`);setTimeout(()=>{const i=$('#sycode');i&&i.focus()},80)}
 /* توفير القراءات: صفحة اللاعب ما تسأل السيرفر وهي مخفية، وبعد نهاية البطولة تسأل كل دقيقة. أول ما ترجع للصفحة تتحدث فورًا.
    اللي يسجّل نتايج (JOIN) وعنده نتيجة ما انرسلت يكمل يحاول حتى وهي مخفية */
 const syIdle=()=>GUEST&&(document.visibilityState!=='visible'?!(JOIN&&Object.values(JOIN.pend||{}).some(e=>!e.sent)):!!(VIEWC&&syNet.ok&&allSessions[0]&&allSessions[0].done&&Date.now()-syNet.at<6e4));
@@ -2044,7 +2045,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 /* ---------- مزامنة كل البيانات بين أجهزة المنظّم (مفتاح خاص + كود ربط) ---------- */
 const FSR=()=>SYB().replace(/t\/$/,'');
-let AC=null;if(!GUEST&&!DEMO){try{AC=JSON.parse(localStorage.getItem('padel-acct')||'null')}catch(e){}}
+let AC=null;if(!GUEST&&!DEMO&&!PARTNER){try{AC=JSON.parse(localStorage.getItem('padel-acct')||'null')}catch(e){}}
 const acSave=()=>{try{if(AC)localStorage.setItem('padel-acct',JSON.stringify(AC));else localStorage.removeItem('padel-acct')}catch(e){}};
 const acNet={ok:null,at:0,busy:false,again:false};let acT=null;
 function acSoon(){if(!AC)return;clearTimeout(acT);acT=setTimeout(acTick,1200)}
@@ -2077,7 +2078,7 @@ async function acTick(){if(!AC||!SYB())return;if(acNet.busy){acNet.again=true;re
       else if(id.startsWith('s:')){const i=allSessions.findIndex(s=>s.id===x);if(j==null){if(i>=0)allSessions.splice(i,1)}else{const s=JSON.parse(j);if(i>=0)allSessions[i]=s;else allSessions.unshift(s)}}
       else if(id==='pp'){try{if(j==null)localStorage.removeItem(LPP);else localStorage.setItem(LPP,j)}catch(e){}PP=null}
       AC.known[id]=r.t;AC.hash[id]=j==null?'-':hsh(j);delete AC.dirty[id];ch=true}
-    if(ch){groups.sort((a,b)=>(ORD[a.id]??1e9)-(ORD[b.id]??1e9));allSessions.sort((a,b)=>(b.created||0)-(a.created||0));try{localStorage.setItem(LS,JSON.stringify({v:3,groups,sessions:allSessions}))}catch(e){}applyGroup()}
+    if(ch){acNet.gen=(acNet.gen||0)+1;groups.sort((a,b)=>(ORD[a.id]??1e9)-(ORD[b.id]??1e9));allSessions.sort((a,b)=>(b.created||0)-(a.created||0));try{localStorage.setItem(LS,JSON.stringify({v:3,groups,sessions:allSessions}))}catch(e){}applyGroup()}
     const D=Object.entries(AC.dirty);
     if(D.length){const L2=acLocal(),fields={g:{mapValue:{fields:{}}},ix:{mapValue:{fields:{}}}},paths=[];
       for(const [id,t] of D){const x=id.slice(2),j=L2[id];
@@ -2112,7 +2113,8 @@ async function acPair(){const r=crypto.getRandomValues(new Uint32Array(9)),c=Str
 function acJoinSheet(){openSheet(`<h4>عندي كود ربط</h4><p>من الجهاز الأساسي: ⚙ ← ربط أجهزتي ← ربط جهاز ثاني، واكتب الكود هنا.</p><p class="sm mute">بيانات هذا الجهاز الحالية بتتبدل ببيانات الأساسي (وتنحفظ منها نسخة هنا احتياط).</p><input id="accode" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" dir="ltr" maxlength="24" placeholder="000000-XXXX-XXXX" class="codein" style="font-size:20px;letter-spacing:1px" aria-describedby="cerr"><p class="cerr" id="cerr" role="alert"></p><div class="ract"><button class="btn pri" id="acjoin">اربط</button><button class="btn sec" data-close="1">إغلاق</button></div>`);setTimeout(()=>{const i=$('#accode');i&&i.focus()},80)}
 async function acJoin(){const full=($('#accode').value||'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).toUpperCase().replace(/[^A-Z0-9]/g,''),c=full.slice(0,6);if(!/^\d{6}[A-Z0-9]{8}$/.test(full)){codeBad($('#accode'),'الكود 14 خانة: 6 أرقام وبعدها 8 حروف وأرقام');return}
   let d=null;try{d=await acGet('p/'+c)}catch(_){toast('ما فيه نت');return}const f=(d&&d.fields)||{},e=+fv(f.e);let k='';if(fv(f.k)&&e>=Date.now())try{k=await pairOpen(fv(f.k),full.slice(6))}catch(_){}
-  if(!/^[A-Za-z0-9]{24}$/.test(k)){codeBad($('#accode'),'الكود غلط أو انتهى، اطلب كود جديد');return}
+  if(/^P[A-Za-z0-9]{24}$/.test(k)){ptJoin(k.slice(1),c);return}
+  if(PARTNER||GUEST||!/^[A-Za-z0-9]{24}$/.test(k)){codeBad($('#accode'),'الكود غلط أو انتهى، اطلب كود جديد');return}
   try{localStorage.setItem('padel-prelink',localStorage.getItem(LS)||'');localStorage.setItem('padel-prelink-pp',localStorage.getItem(LPP)||'');localStorage.removeItem(LPP)}catch(_){}
   acPatch('p/'+c,{},['k','e']).catch(()=>{});
   groups=[];allSessions=[];PP=null;AC={k,known:{},hash:{},dirty:{}};
@@ -2138,13 +2140,141 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 setInterval(()=>{if(AC&&document.visibilityState==='visible')acTick()},10000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&AC)acTick()});addEventListener('online',()=>{if(AC)acTick()});
 
+/* ---------- الشريك: يدير البطولة من جهازه، والمالك جهازه مقفل ----------
+   مساحة ثانية a/{مفتاح الشريك} فيها جماعة البطولة بس. مفتاح أجهزة المالك (padel-acct) والجماعات الخاصة ما تنرفع لها أبدًا.
+   g: G الجماعة، P إعلان البطولة، D نتايج الجولة قبل الحفظ، s_{id} البطولة المفتوحة أو اللي خلصت من يومين وأقل. ix: البطولات الأقدم، كل وحدة في مستندها s/{id}، ويكتبها المالك بس.
+   كل كتابة مشروطة بوقت آخر قراءة (updateTime)، فما أحد يكتب فوق الثاني: اللي يتأخر يقرا ويدمج (partner.js) ويعيد.
+   المنع الحقيقي عند جهاز المالك: وهو يدمج ما ياخذ من الشريك إلا اللاعبين والتسجيل والدفع والبطولة الجارية وإعلانها. غيرها يرجع لنسخة المالك.
+   الأساس ينحفظ مع البيانات نفسها (g.ptn و s._pb) عشان ينتقل بين أجهزة المالك معها. */
+const PTA=['title','date','tstart','tdur','time','venue','level','fee','prize','prize2','players','fmt'],PTF=['_pb','_pu','_pt','_ph'],PT_KEEP=1728e5;
+const LPTL=PARTNER?'padel-partner-local':'padel-ptn-local';let PTL={dr:{}};try{PTL=Object.assign(PTL,JSON.parse(localStorage.getItem(LPTL)||'{}'))}catch(e){}
+const ptlSave=()=>{try{localStorage.setItem(LPTL,JSON.stringify(PTL))}catch(e){}};
+const ptNet={ok:null,at:0,busy:false,again:false};let ptT=null;
+const ptG=()=>groups.find(g=>g.ptn)||null,ptK=()=>GUEST||DEMO?'':PARTNER?PARTNER.k:(ptG()||{ptn:{}}).ptn.k||'';
+function ptSoon(){if(!ptK())return;clearTimeout(ptT);ptT=setTimeout(ptTick,900)}
+const ptOld=s=>!!s.done&&Date.now()-(s.finishedAt||s.created)>PT_KEEP;
+const ptStrip=s=>{PTF.forEach(k=>delete s[k]);return s};
+const ptCarry=(s,old)=>{PTF.forEach(k=>{if(old&&old[k]!==undefined)s[k]=old[k];else delete s[k]});return s};
+const ptS=(s,gi)=>{const o=ptStrip(clone(s));delete o.money;o.gid=gi;return o};
+/* الهوية تنرسل جاهزة، لأن بعضها عند المالك محفوظ في إعدادات المنشورات القديمة */
+function ptShare(g){const P=PP||(PP=ppLoad()),b=g.brand||{},pick=k=>b[k]!=null?b[k]:P[k]||'';
+  return clone({id:g.id,name:g.name,tour:1,brand:Object.assign({},b,{name:b.name||P.brand||'نقطة'},Object.fromEntries(['tag','handle','wa','pay'].map(k=>[k,pick(k)]))),tpl:g.tpl,lvb:g.lvb,roster:g.roster||[],reg:{list:(g.reg&&g.reg.list)||[]},lvd:g.lvd||[]})}
+const ptPick=P=>clone(Object.fromEntries(PTA.map(k=>[k,P[k]])));
+/* لو رجّعنا نسخة قديمة (تراجع أو استرجاع ملف): الأساس يبقى الحالي، فالرجوع ينحسب تعديل وينرسل للثاني */
+function ptKeep(G,S){const c=ptG(),M=new Map(allSessions.map(s=>[s.id,s]));G.forEach(g=>{if(c&&g.id===c.id)g.ptn=c.ptn;else delete g.ptn});S.forEach(s=>ptCarry(s,M.get(s.id)))}
+/* «تراجع» يرجّع تعديلك أنت بس، واللي وصل من الثاني بعده يبقى */
+function ptUndo(j,now){const a=JSON.parse(now),b=JSON.parse(j),c=JSON.parse(JSON.stringify({groups,allSessions}));[a,b,c].forEach(x=>{x.groups.forEach(g=>delete g.ptn);x.allSessions.forEach(ptStrip)});
+  const G=PTM.merge3(a.groups,c.groups,b.groups,false),S=PTM.merge3(a.allSessions,c.allSessions,b.allSessions,false);ptKeep(G,S);groups=G;allSessions=S}
+const ptStore=()=>{try{localStorage.setItem(LS,JSON.stringify({v:3,groups,sessions:allSessions}))}catch(e){}acSoon()};
+async function ptPatch(k,fields,paths,u){const r=await fetch(FSR()+'a/'+k+'?'+paths.map(x=>'updateMask.fieldPaths='+x).join('&')+(u===''?'&currentDocument.exists=false':u?'&currentDocument.updateTime='+encodeURIComponent(u):''),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields})});
+  if(!r.ok){const e=new Error('pt '+r.status);e.st=r.status;throw e}return (await r.json()).updateTime||''}
+const ptArch=(k,id)=>acGet('a/'+k+'/s/'+encodeURIComponent(id)).then(d=>{const s=JSON.parse(fv(((d||{}).fields||{}).d));if(!PTM.okS(s))throw new Error('arch');return s});
+const ptTm=u=>{const m=/^(.*?)(?:\.(\d+))?Z$/.exec(u||'');return m?m[1]+'.'+(m[2]||'').padEnd(9,'0'):''}; // خانات الثواني تختلف بين رد ورد
+/* الدمج كله هنا بدون انتظار، عشان ما يدخل تعديل بالنص. يرجع اللي لازم ينكتب */
+function ptMerge(T,u,AR){const own=!PARTNER,g=ptG(),P=PP||(PP=ppLoad());let ch=false,st=false;
+  // الجماعة
+  const M=ptShare(g),B=g.ptn.b||(own?M:undefined);let O=M;
+  if(T.G){const t=own?Object.assign({},T.G,clean({roster:T.G.roster,reg:T.G.reg,lvd:T.G.lvd})):T.G,L=x=>PTM.keyed(x)?x:null;O=own?clone(M):clone(T.G);
+    const r=PTM.merge3((B||{}).roster,M.roster,L(t.roster)||M.roster,own),q=PTM.merge3(((B||{}).reg||{}).list,M.reg.list,L((t.reg||{}).list)||M.reg.list,own),v=PTM.merge3((B||{}).lvd,M.lvd,L(t.lvd)||M.lvd,own);
+    O.roster=own?r.concat(M.roster.filter(p=>!r.some(x=>x.id===p.id))):r;O.reg={list:q};O.lvd=v.slice(-200); // الشريك ما يحذف لاعب من عند المالك
+    if(!PTM.eq(O,M)){ch=true;g.roster=clone(O.roster);g.reg=Object.assign({},g.reg,{list:clone(q)});g.lvd=clone(O.lvd);if(!own)Object.assign(g,clone({name:O.name,tour:1,brand:O.brand,tpl:O.tpl||{},lvb:O.lvb||null}))}}
+  // إعلان البطولة: التاريخ والمكان والعدد
+  const Mp=ptPick(P);let Op=Mp;if(T.P){Op=PTM.merge3(g.ptn.p||(own?Mp:undefined),Mp,ptPick(own?clean(T.P):T.P),own);if(!PTM.eq(Op,Mp)){ch=true;Object.assign(P,clone(Op));try{localStorage.setItem(LPP,JSON.stringify(P))}catch(e){}}}
+  // البطولات
+  const ids=new Set(g.ptn.ids||[]),mine=new Map(allSessions.filter(s=>(s.gid||'g1')===g.id).map(s=>[s.id,s])),S={},ix=own?{}:T.ix,arch=[],put=s=>{const i=allSessions.findIndex(x=>x.id===s.id);if(i<0)allSessions.unshift(s);else allSessions[i]=s;ch=true},drop=id=>{allSessions=allSessions.filter(x=>x.id!==id);ch=true};
+  const inl=(s,id)=>{if(s._pb&&PTM.eq(s._pb,T.S[id]))return;s._pb=T.S[id];s._pu=u;st=true};
+  if(!own)Object.keys(T.ix).forEach(id=>{const a=AR.get(id);if(a)put(Object.assign(a,{gid:g.id,_pt:T.ix[id]}));mine.delete(id);delete T.S[id]});
+  new Set([...mine.keys(),...Object.keys(T.S)]).forEach(id=>{const m=mine.get(id),raw=T.S[id];let t=raw;
+    if(own&&m&&ptOld(m)){const h=hsh(PTM.cj(ptS(m,g.id)));if(m._pt&&m._ph===h&&T.ix[id]===m._pt)ix[id]=m._pt;else arch.push({id,h});return}
+    if(t&&own)try{t=cleanS(t);if(!PTM.okS(t)||t.id!==id||t.gid!==g.id)t=null}catch(e){t=null}else if(t&&!PTM.okS(t))t=null;
+    if(!m){if(!t)return;if(ids.has(id)&&!(PARTNER&&t.done)&&(!AC||'s:'+id in AC.hash))return;const s=clone(t);s._pb=raw;s._pu=u;put(s);S[id]=ptS(s,g.id);return} // عندي محذوفة: تنحذف هناك، إلا بطولة خلصت حذفها الشريك
+    if(!raw){if((m._pb||m._pt)&&!(own&&m.done)){drop(id);return}S[id]=ptS(m,g.id);return}
+    const x=ptS(m,g.id);if(!t){S[id]=x;inl(m,id);return}
+    const r=PTM.mergeS(m._pb||(own?x:undefined),x,t,own);
+    if(!PTM.eq(r,x)){const s=clone(r);if(m.money)s.money=m.money;s._pb=raw;s._pu=u;const D=drOf(m);Object.keys(s.scores).forEach(k=>{if(!PTM.eq(s.scores[k],m.scores[k]))delete D[k]});put(s)}else inl(m,id);
+    S[id]=r});
+  // نتايج الجولة قبل «احفظ»: كل واحد يشوف اللي سجله الثاني
+  const Md={},Od={};allSessions.filter(s=>S[s.id]&&!s.done).forEach(s=>{const D=drOf(s),o=Md[s.id]={};Object.keys(D).forEach(k=>{const v=scOK(D[k]);if(v&&msig(s,k))o[k]={v,m:msig(s,k)}});
+    const r=Od[s.id]=PTM.merge3(PTL.dr[s.id]||{},o,(T.D||{})[s.id]||{},own)||{};Object.keys(r).forEach(k=>{const v=kOK(k)&&r[k]&&scOK(r[k].v);if(!v||r[k].m!==msig(s,k)||(s.scores[k]&&PTM.eq(v,s.scores[k])))delete r[k]});
+    new Set([...Object.keys(o),...Object.keys(r)]).forEach(k=>{if(PTM.eq(o[k],r[k]))return;ch=true;if(r[k])D[k]=r[k].v.slice();else delete D[k]})});
+  Object.keys(Od).forEach(k=>{if(!Object.keys(Od[k]).length)delete Od[k]});
+  const I=[...Object.keys(S),...Object.keys(ix),...arch.map(a=>a.id)].sort(),was=JSON.stringify([g.ptn.ids,PTM.cj(g.ptn.b),PTM.cj(g.ptn.p)]);
+  if(T.G){g.ptn.b=T.G;g.ptn.p=T.P;g.ptn.ids=I;PTL.dr=clone(T.D||{});if(JSON.stringify([g.ptn.ids,PTM.cj(g.ptn.b),PTM.cj(g.ptn.p)])!==was){g.ptn.u=u;st=true}}
+  if(ch||st){applyGroup();ptStore();ptlSave()}
+  return{ch,O,Op,S,Od,ix,arch,I,need:!T.G||arch.length>0||!PTM.eq(O,T.G)||!PTM.eq(Op,T.P)||!PTM.eq(S,T.S)||!PTM.eq(Od,T.D||{})||!PTM.eq(ix,T.ix)}}
+async function ptTick(n){const K=ptK();if(!K||!SYB())return;if(ptNet.busy){ptNet.again=true;return}
+  ptNet.busy=true;let ch=false,retry=false;
+  if(AC){while(acNet.busy)await new Promise(r=>setTimeout(r,60));if(AC&&acNet.ok!==true){ptNet.busy=false;ptNet.ok=acNet.ok;return}} // جهاز المالك ياخذ آخر نسخة من أجهزته أول، والمحاولة الجاية بعد 5 ثواني
+  try{if(PTL.wipe)await ptWipe();
+    const doc=await acGet('a/'+K),f=(doc&&doc.fields)||{},u=(doc&&doc.updateTime)||'';let mv=false;try{mv=!!JSON.parse(fv(f.pp)||'{}').moved}catch(_){}
+    if(mv){ptNet.busy=false;ptGone();return}
+    const raw=Object.fromEntries(Object.entries(fm(f.g)).map(([k,v])=>[k,JSON.parse(fv(v))])),T={G:raw.G,P:raw.P,D:raw.D,S:{},ix:Object.fromEntries(Object.entries(fm(f.ix)).map(([k,v])=>[k,+fv(v)]))};
+    Object.keys(raw).forEach(k=>{if(k.startsWith('s_'))T.S[k.slice(2)]=raw[k]});
+    if(PARTNER&&!T.G)throw new Error('empty');
+    const AR=new Map();if(PARTNER){const have=new Map(allSessions.map(s=>[s.id,s._pt])),L=Object.keys(T.ix).filter(id=>have.get(id)!==T.ix[id]);for(let i=0;i<L.length;i+=6)(await Promise.all(L.slice(i,i+6).map(id=>ptArch(K,id)))).forEach((s,j)=>AR.set(L[i+j],s));
+      if(!groups.length){groups=[{id:T.G.id,name:T.G.name,tour:1,roster:[],ptn:{}}];applyGroup()}}
+    while(AC&&acNet.busy)await new Promise(r=>setTimeout(r,100)); // ما ندمج ومزامنة الأجهزة بنصها، عشان الجماعة وبطولاتها ينرفعون سوا
+    if(ptK()!==K){ptNet.busy=false;return}
+    const g=ptG(),late=v=>v&&ptTm(v)>ptTm(u);
+    if(late(g.ptn.u)||allSessions.some(s=>late(s._pu)))retry=(n|0)<4; // وصلنا من جهاز ثاني نسخة أحدث من اللي قريناها
+    else{const R=ptMerge(T,u,AR),gen=acNet.gen;ch=R.ch;
+      if(R.need){const at=Date.now();for(const a of R.arch){const s=allSessions.find(x=>x.id===a.id);if(!s)continue;await acPatch('a/'+K+'/s/'+encodeURIComponent(a.id),{d:fsStr(JSON.stringify(ptS(s,g.id))),t:fsStr(at)},['d','t']);R.ix[a.id]=at}
+        if(!PARTNER)g.ptn.ar=[...new Set([...(g.ptn.ar||[]),...Object.keys(T.ix),...R.arch.map(a=>a.id)])]; // كل مستند انكتب، عشان ينمسح مع الإلغاء
+        const F={G:JSON.stringify(R.O),P:JSON.stringify(R.Op),D:JSON.stringify(R.Od)};Object.entries(R.S).forEach(([id,s])=>F['s_'+id]=JSON.stringify(s));
+        const nu=await ptPatch(K,{g:fsMap(F),ix:fsMap(R.ix)},['g','ix'],u),c=ptG();
+        if(c&&ptK()===K&&acNet.gen===gen){if(!(ptTm(c.ptn.u)>ptTm(nu)))Object.assign(c.ptn,{b:R.O,p:R.Op,ids:R.I,u:nu});if(!PARTNER)Object.keys(T.ix).filter(id=>!R.ix[id]).forEach(id=>acPatch('a/'+K+'/s/'+encodeURIComponent(id),{d:fsStr(''),t:fsStr(at)},['d','t']).catch(()=>{}));PTL.dr=clone(R.Od);
+          allSessions.forEach(s=>{if(R.S[s.id]&&!(ptTm(s._pu)>ptTm(nu))){s._pb=R.S[s.id];s._pu=nu}const a=R.arch.find(x=>x.id===s.id);if(a){ptStrip(s);s._pt=at;s._ph=a.h}});ptStore();ptlSave()}}}
+    if(PTL.pair&&PTL.pair.e<Date.now()){PTL.pair=null;ptlSave()}
+    if(PTL.pair){const pd=await acGet('p/'+PTL.pair.c).catch(()=>1);if(pd!==1&&!fv(((pd||{}).fields||{}).k)){PTL.pair=null;ptlSave();const c=ptG();if(c){c.ptn.on=(c.ptn.on||0)+1;ptStore()}toast('انربط الشريك ✓');if($('#ptshown'))ptSheet()}}
+    ptNet.ok=true;ptNet.at=Date.now()}catch(e){if([400,409,412].includes(e.st)&&(n|0)<4)retry=true;else{ptNet.ok=false;if(!e.st&&e.name!=='TypeError')console.warn('pt',e.message)}}
+  ptNet.busy=false;if(ch)safeRender();ptPaint();
+  if(retry){await new Promise(r=>setTimeout(r,200+Math.random()*500));return ptTick((n|0)+1)}
+  if(ptNet.again){ptNet.again=false;ptSoon()}}
+/* المالك لغى الشراكة: جهاز الشريك يمسح نسخته ويرجع لبياناته هو */
+function ptLeave(f){try{['padel-partner',LS,LS+'-drafts',LPP,LPTL,'padel-sync','padel-view-host'].forEach(k=>localStorage.removeItem(k));if(f)localStorage.setItem('padel-partner-end','1')}catch(e){}location.href=location.pathname}
+function ptOff(){groups.forEach(g=>delete g.ptn);allSessions.forEach(ptStrip);PTL={dr:{},wipe:PTL.wipe};ptlSave();ptStore();ptNet.ok=null}
+function ptGone(){if(PARTNER){ptLeave(1);return}ptOff();render()}
+async function ptWipe(){const w=PTL.wipe;while(w.ids.length){await acPatch('a/'+w.k+'/s/'+encodeURIComponent(w.ids[0]),{d:fsStr(''),t:fsStr(Date.now())},['d','t']);w.ids.shift();ptlSave()}delete PTL.wipe;ptlSave()}
+async function ptRevoke(){while(ptNet.busy)await new Promise(r=>setTimeout(r,100));const k=ptK();if(!k)return true;ptNet.busy=true;
+  try{const d=await acGet('a/'+k),ids=[...new Set([...Object.keys(fm(((d||{}).fields||{}).ix)),...((ptG()||{ptn:{}}).ptn.ar||[])])],e={mapValue:{fields:{}}};if(PTL.pair)await acPatch('p/'+PTL.pair.c,{},['k','e']);
+    await ptPatch(k,{g:e,ix:e,pp:fsStr(JSON.stringify({t:Date.now(),d:'-',moved:1}))},['g','ix','pp']);PTL.wipe={k,ids};ptOff();ptNet.busy=false;ptWipe().catch(()=>{});return true}catch(e){ptNet.busy=false;return false}}
+async function ptCode(){const g=ptG()||tourG();if(!g)return false;if(!g.ptn){g.ptn={k:acKey()};ptStore()}ptNet.ok=null;await ptTick();if(ptNet.ok!==true)return false;
+  const r=crypto.getRandomValues(new Uint32Array(9)),c=String(1e5+r[0]%9e5),sec=[...r.slice(1)].map(x=>PAIR_AB[x%32]).join(''),e=Date.now()+864e5;
+  try{await acPatch('p/'+c,{k:fsStr(await pairSeal('P'+g.ptn.k,sec)),e:fsStr(e)},['k','e'])}catch(_){return false}PTL.pair={c,sec,e};ptlSave();return true}
+function ptJoin(k,c){if(AC||(!PARTNER&&ptG())){codeBad($('#accode'),'هذا جهاز المالك نفسه. افتح الكود من جوال الشريك');return}
+  acPatch('p/'+c,{},['k','e']).catch(()=>{}).then(()=>{try{['padel-join','padel-join-v1','padel-partner-v1','padel-partner-v1-drafts','padel-partner-posts','padel-partner-local','padel-demo'].forEach(x=>localStorage.removeItem(x));localStorage.setItem('padel-partner',JSON.stringify({k}))}catch(e){}location.href=location.pathname})}
+const PTR=[['المالك','كل شي، ومعه الإعدادات والحذف وجماعاتك الخاصة'],['شريك','يستقبل الطلبات، يسجّل اللاعبين، يأشر الدفع، ويدير البطولة من جهازه. ما يحذف السجل ولا يغيّر الإعدادات'],['مسجّل','يسجّل نتايج بطولة وحدة بكودها'],['مشاهد','يتابع النتايج من رابط العرض']];
+const ptMsg=()=>`هلا، هذا كود الشراكة في تطبيق ${ident().name}:\n${pairFmt(PTL.pair.c+PTL.pair.sec)}\n\n1. افتح التطبيق: ${location.origin+location.pathname}\n2. ⚙ ← الانضمام بكود ← معي كود شريك\n3. الصق الكود\n\nصالح 24 ساعة ولجهاز واحد.`;
+function ptSheet(){const g=ptG(),on=!!g,p=PTL.pair&&PTL.pair.e>Date.now()?PTL.pair:null;
+  const roles=`<div class="sh"><span>الصلاحيات</span></div><div class="grp">${PTR.map(([a,b])=>`<div class="rw"><span class="gr"><b>${a}</b><div class="sm">${b}</div></span></div>`).join('')}</div><p class="foot">المسجّل من «ربط جوال» والمشاهد من «رابط العرض»، والاثنين في صفحة اللعب وقت البطولة.</p>`;
+  openSheet(`<h4>الشريك والصلاحيات</h4>${on?`<p><i class="sydot ${ptNet.ok===false?'off':ptNet.ok?'on':''}"></i>${ptNet.ok===false?'ما فيه نت الحين، التعديلات محفوظة وبتنرفع لما يرجع':g.ptn.on?`${g.ptn.on>1?g.ptn.on+' أجهزة مربوطة':'الشريك مربوط'}${ptNet.at?' · آخر مزامنة '+acTime(ptNet.at):''}`:'ننتظر الشريك يدخل الكود'}</p>`:'<p>الشريك يدير البطولة من جواله حتى لو جوالك مقفل، واللي يسويه يوصلك لما تفتح التطبيق.</p>'}
+  ${p?`<div class="sycode" id="ptshown" style="font-size:26px;letter-spacing:1px">${pairFmt(p.c+p.sec)}</div><p class="sm mute" style="text-align:center">صالح لجهاز واحد، 24 ساعة من وقت ما سويته</p><button class="btn pri" id="ptwa">أرسله بالواتساب</button><button class="btn sec" id="ptcopy">نسخ الكود</button>`:`<button class="btn pri" id="ptnew">${on?'كود لجهاز ثاني':'أضف شريك'}</button>`}
+  ${on?'':'<p class="sm mute" style="margin-top:10px">يشوف جماعة البطولة بس: اللاعبين وأرقامهم، التسجيل والدفع، والبطولات السابقة.</p>'}${roles}
+  ${on?`<button class="btn dng" id="ptstop" style="margin-top:14px">إلغاء الشريك</button><p class="foot">يوقف الربط، وتنمسح البيانات من تطبيقه أول ما يفتحه. لو ما تبيه يقرا طلبات المستوى بعدها، غيّر رابط الاستقبال من «التسجيل».</p>`:''}<div style="margin-top:10px"><button class="btn sec" data-close="1">إغلاق</button></div>`)}
+function ptJoinSheet(){acJoinSheet();$('#sheet h4').textContent='معي كود شريك';const p=$('#sheet').querySelectorAll('p');p[0].textContent='الصق الكود اللي أرسله لك المالك. بعدها تفتح لك البطولة على جوالك.';p[1].textContent='بياناتك أنت في التطبيق ما تنمسح، وترجع لها إذا طلعت من الشراكة.'}
+function ptMySheet(){openSheet(`<h4>أنت شريك</h4><p>تسجّل اللاعبين، تأشر الدفع، وتدير البطولة. الحذف من السجل والإعدادات عند المالك.</p><button class="btn dng" id="ptexit">الخروج من الشراكة</button><div style="margin-top:10px"><button class="btn sec" data-close="1">إغلاق</button></div>`)}
+/* سطر الشريك فوق الصفحة: دايم في المنظّم، وفي باقي الصفحات لو انقطع النت بس */
+function ptPaint(){const el=$('#ptbar');if(!el)return;const off=ptNet.ok===false;el.hidden=!PARTNER||!(off||tab==='org'||!groups.length);if(!el.hidden)el.innerHTML=`<i class="sydot ${off?'off':ptNet.ok?'on':''}"></i>${off?'ما فيه نت. كمّل عادي، وتعديلاتك تنرفع لما يرجع':ptNet.ok?'شريك · تعديلاتك توصل للمالك':'شريك · جاري الربط…'}`}
+const ptWait=()=>`<p class="mute ldc" style="margin:20px 4px">${LDB}جاري جلب البطولة…</p>`;
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='ptnew'){if(DEMO){toast('في التجربة ما فيه كود حقيقي');return}if(!tourG()){toast('سوِّ جماعة البطولة أول');return}btnBusy(b,'يجهز…');if(window.APPUX)APPUX.toasted('',true);const ok=await ptCode();if($('#ptnew'))ptSheet();if(!ok)toast('ما اشتغل، تأكد من النت وجرّب مرة ثانية');return}
+  if(b.id==='ptcopy'){copyAny(pairFmt(PTL.pair.c+PTL.pair.sec),'',b);return}
+  if(b.id==='ptwa'){window.open('https://wa.me/?text='+encodeURIComponent(ptMsg()),'_blank');return}
+  if(b.id==='ptjoinq'){ptJoinSheet();return}
+  if(b.id==='ptstop'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='متأكد؟ ما راح يقدر يدير البطولة';return}btnBusy(b,'يلغي…');if(window.APPUX)APPUX.toasted('',true);const ok=await ptRevoke();if(!$('#ptstop')){toast(ok?'انلغت الشراكة':'ما انلغت، تأكد من النت');return}ptSheet();toast(ok?'انلغت الشراكة':'ما انلغت، تأكد من النت وجرّب مرة ثانية');return}
+  if(b.id==='ptexit'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='متأكد؟ ترجع تحتاج كود جديد';return}ptLeave()}});
+/* أزرار المالك: مخفية عند الشريك (html.partner في app.css)، وهذا احتياط لو وصل لها */
+if(PARTNER)document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-rm],[data-del],[data-ted],[data-trs],[data-gdel],[data-gren],[data-gtour],[data-mny],#lvstop,#lvon,#lqnew,#lqoff,#backup,#gsel,[data-org=ident],[data-org=groups]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();toast('هذي عند المالك بس')},true);
+setInterval(()=>{if(document.visibilityState==='visible')ptTick()},5000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')ptTick()});addEventListener('online',()=>ptTick());
+
 /* ---------- boot ---------- */
 function startLocal(msg){mode='local';
   lsLoad();drLoad();
   try{localStorage.setItem('_t','1');localStorage.removeItem('_t')}catch(e){msg='المتصفح مانع الحفظ. افتح التطبيق من أيقونة الشاشة الرئيسية.'}
   note(msg||'');render()}
 if(!inClaude){
-  startLocal();if(GUEST||SY)syTick();if(AC)acTick();
+  startLocal();if(GUEST||SY)syTick();if(AC)acTick();ptTick();try{if(localStorage.getItem('padel-partner-end')){localStorage.removeItem('padel-partner-end');toast('المالك ألغى الشراكة، ورجعت لبياناتك')}}catch(e){}
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }else{
@@ -2160,12 +2290,12 @@ if(!inClaude){
   })();
 }
 /* واجهة صغيرة لملف app-ux.js (الشكل والتجربة بس) */
-window.APP={fmtSheet,get fmtName(){if(!groups.length||isTourG(grp()))return '';const f=fmtOf(Object.assign({},cfg,grp().fmt||{}));return f.mode==='fixed'?'فرق ثابتة':f.fmt==='mex'?'مكسيكانو':'أمريكانو'},get tab(){return tab},get orgPage(){return orgPage},get db(){return db},DEMO,GUEST,get JOINED(){return !!JOIN},get ACCT(){return !!AC},acSheet,get SYNC(){return !!SYB()},joinSheet,syLeave,render,openSheet,closeSheet,toast,identSheet,rosterSheet,groupSheet,setDemo,backup,
+window.APP={fmtSheet,get fmtName(){if(!groups.length||isTourG(grp()))return '';const f=fmtOf(Object.assign({},cfg,grp().fmt||{}));return f.mode==='fixed'?'فرق ثابتة':f.fmt==='mex'?'مكسيكانو':'أمريكانو'},get tab(){return tab},get orgPage(){return orgPage},get db(){return db},DEMO,GUEST,get JOINED(){return !!JOIN},get ACCT(){return !!AC},PARTNER:!!PARTNER,get PTN(){return !!ptG()},ptSheet,ptMySheet,ptJoinSheet,acSheet,get SYNC(){return !!SYB()},joinSheet,syLeave,render,openSheet,closeSheet,toast,identSheet,rosterSheet,groupSheet,setDemo,backup,
   get unpaid(){try{const g=farTour()||grp(),L=(g&&g.reg&&g.reg.list)||[];return L.slice(0,regCap()).filter(e=>!(e.paid||e.free)).length+Math.min(lqList().length,99)}catch(e){return 0}},
   go(t,op){if(t==='org'&&op)toTour();tab=t;if(op!==undefined)orgPage=op;render();window.scrollTo(0,0)},
   // للحركات (motion.js): قراءة بس
   mot(){if(!groups.length)return null;const a=active(),s=a||sessions[0];if(!s)return{sid:null,gid};const {arr,eq}=rankFor(s),u=arr[0]&&arr[0].team?'w':eq?'p':'a';
     return{sid:s.id,gid,live:!!a,guest:GUEST,created:s.created,scored:Object.keys(s.scores).length>0,cur:curRound(s),who:ME&&ME.n||null,rank:{sid:s.id,u,rows:arr.map(o=>[o.team?tkey(o.team):o.id,o.team?o.w:eq?o.pts:o.avg])}}},
   snap(){return JSON.stringify({groups,allSessions})},
-  restore(j){const o=JSON.parse(j);groups=o.groups;allSessions=o.allSessions;applyGroup();lsSave();render()}};
+  restore(j,now){if(now&&ptK())ptUndo(j,now);else{const o=JSON.parse(j);groups=o.groups;allSessions=o.allSessions}applyGroup();lsSave();render()}};
 }

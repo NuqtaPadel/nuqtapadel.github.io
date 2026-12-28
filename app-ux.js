@@ -131,7 +131,7 @@ function pre(e){var a=A();if(!a||a.db||a.GUEST)return;var t=e.target;
   try{pend={s:a.snap(),n:0};}catch(x){pend=null;return;}undoByApp=false;lastToast=null;clearTimeout(pendT);pendT=setTimeout(check,350);}
 function check(){var p=pend;if(!p)return;if(undoByApp){pend=null;return;}var now=A().snap();
   if(now===p.s){if(p.n++<1){pendT=setTimeout(check,1200);}else pend=null;return;}
-  pend=null;var snap=p.s;UX.undo(lastToast||'انحفظ ✓',function(){A().restore(snap);});}
+  pend=null;var snap=p.s;UX.undo(lastToast||'انحفظ ✓',function(){A().restore(snap,now);});}
 document.addEventListener('click',pre,true);document.addEventListener('submit',pre,true);document.addEventListener('change',pre,true);
 
 /* ---------- خانات الجوال: الأرقام الهندية تتحول إنجليزية وقت الكتابة ---------- */
@@ -163,10 +163,10 @@ var I={pal:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="
 function setSheet(){var a=A(),ph=innerWidth<760;
   var row=function(k,ic,c,t,v){return '<button class="si" type="button" data-sx="'+k+'"><span class="sgi'+(c?' '+c:'')+'">'+I[ic]+'</span><span class="sgt">'+t+'</span>'+(v?'<span class="sgv">'+v+'</span>':'')+'<span class="sgc">‹</span></button>';};
   a.openSheet('<h4>الإعدادات</h4><div class="setv">'+
-    (a.GUEST?'':'<div class="sgh">نقطة</div><div class="sgl">'+row('ident','id','','الهوية')+row('roster','pp','c2','اللاعبين')+row('groups','gr','','الجماعات')+(a.fmtName?row('fmt','play','c3','طريقة اللعب الحبي',a.fmtName):'')+row('tpl','msg','c2','الرسائل الجاهزة')+'</div>')+
-    (a.GUEST&&!a.JOINED?'':'<div class="sgh">البيانات</div><div class="sgl">'+(a.GUEST?(a.JOINED?row('syleave','pp','c3','الخروج من البطولة المشتركة'):''):(a.SYNC?row('acct','gr','c2','ربط أجهزتي',a.ACCT?'مربوط':'جوال، تابلت، ماك')+row('syjoin','pp','c2','الانضمام بكود','تسجيل نتايج من جوالك'):'')+row('hide','eye','','إخفاء الجوالات والمبالغ',UX.HIDE?'مخفية':'ظاهرة')+row('demo','play','c3',a.DEMO?'الخروج من وضع التجربة':'وضع التجربة',a.DEMO?'شغّال':'بيانات وهمية'))+(a.db||a.GUEST?'':row('backup','dl','c4','تنزيل نسخة احتياطية')+'<label class="si"><span class="sgi c4">'+I.ul+'</span><span class="sgt">استرجاع نسخة</span><span class="sgc">‹</span><input type="file" id="restore" accept="application/json,.json"></label>')+'</div>')+
+    (a.GUEST?'':a.PARTNER?'<div class="sgh">نقطة</div><div class="sgl">'+row('roster','pp','c2','اللاعبين')+row('ptme','id','','أنت شريك','الخروج')+'</div>':'<div class="sgh">نقطة</div><div class="sgl">'+row('ident','id','','الهوية')+row('roster','pp','c2','اللاعبين')+row('groups','gr','','الجماعات')+(a.fmtName?row('fmt','play','c3','طريقة اللعب الحبي',a.fmtName):'')+row('tpl','msg','c2','الرسائل الجاهزة')+'</div>')+
+    (a.GUEST&&!a.JOINED?'':'<div class="sgh">البيانات</div><div class="sgl">'+(a.GUEST?(a.JOINED?row('ptjoin','id','','معي كود شريك')+row('syleave','pp','c3','الخروج من البطولة المشتركة'):''):(a.SYNC&&!a.PARTNER?row('ptn','id','','الشريك والصلاحيات',a.PTN?'شغّال':'')+row('acct','gr','c2','ربط أجهزتي',a.ACCT?'مربوط':'جوال، تابلت، ماك')+row('syjoin','pp','c2','الانضمام بكود','تسجيل نتايج من جوالك'):'')+row('hide','eye','','إخفاء الجوالات والمبالغ',UX.HIDE?'مخفية':'ظاهرة')+row('demo','play','c3',a.DEMO?'الخروج من وضع التجربة':'وضع التجربة',a.DEMO?'شغّال':'بيانات وهمية'))+(a.db||a.GUEST||a.PARTNER?'':row('backup','dl','c4','تنزيل نسخة احتياطية')+'<label class="si"><span class="sgi c4">'+I.ul+'</span><span class="sgt">استرجاع نسخة</span><span class="sgc">‹</span><input type="file" id="restore" accept="application/json,.json"></label>')+'</div>')+
     '<div class="sgh">المظهر</div><div class="sgl"><button class="si" type="button" data-sx="theme" aria-expanded="false"><span class="sgi">'+I.pal+'</span><span class="sgt">الألوان والوضع الليلي</span><span class="sgc thch">⌄</span></button><div class="frm" id="thpick" hidden></div></div>'+
-    (a.db||a.GUEST?'':'<p class="m">البيانات محفوظة على هذا الجهاز بس. خذ نسخة كل فترة، وقبل ما تغيّر الجوال.</p>')+
+    (a.db||a.GUEST||a.PARTNER?'':'<p class="m">البيانات محفوظة على هذا الجهاز بس. خذ نسخة كل فترة، وقبل ما تغيّر الجوال.</p>')+
     (ph?'':'<p class="m">اختصارات: 1–4 الصفحات · N لاعب جديد · Enter احفظ الجولة · ← → بين الملاعب · Esc يقفل</p>')+
     '<div style="margin-top:14px"><button class="btn sec" data-close="1">إغلاق</button></div></div>');
   UX.themePicker($('#thpick'));}
@@ -176,7 +176,7 @@ sheet.addEventListener('click',function(e){var b=e.target.closest('[data-sx]');i
   if(k==='hide'){UX.toggleHide();$('.sgv',b).textContent=UX.HIDE?'مخفية':'ظاهرة';return;}
   if(k==='fmt'){a.fmtSheet();return;}
   if(k==='ident')a.identSheet();else if(k==='roster')a.rosterSheet();else if(k==='groups')a.groupSheet();
-  else if(k==='tpl'){closeSheet();a.go('org','tpl');}else if(k==='demo')a.setDemo(!a.DEMO);else if(k==='syjoin')a.joinSheet();else if(k==='acct')a.acSheet();else if(k==='syleave')a.syLeave();else if(k==='backup'){a.backup();}});
+  else if(k==='tpl'){closeSheet();a.go('org','tpl');}else if(k==='demo')a.setDemo(!a.DEMO);else if(k==='syjoin')a.joinSheet();else if(k==='acct')a.acSheet();else if(k==='syleave')a.syLeave();else if(k==='ptn')a.ptSheet();else if(k==='ptme')a.ptMySheet();else if(k==='ptjoin')a.ptJoinSheet();else if(k==='backup'){a.backup();}});
 
 /* ---------- اختصارات الكيبورد ---------- */
 ['play','board','hist','org'].forEach(function(t,i){UX.keys['Digit'+(i+1)]=function(){var b=$('#tabs [data-t='+t+']');if(b)b.click();};});

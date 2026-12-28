@@ -431,3 +431,5 @@ body:not(.tabtop):has(#demoBtn.arm) .undo{top:calc(68px + env(safe-area-inset-to
 .lvh{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:12px;padding:14px 16px;margin-top:10px}.lvn{font-size:40px;line-height:1;min-width:1.5em;text-align:center;color:var(--acc)}
 .lva{align-items:baseline}.lva b{text-align:end;font-weight:400}.lva .gr{flex:0 0 88px}.lvb{color:var(--acc)}
 .lqs{margin-bottom:0}.lqn{text-align:start;min-height:48px}.lqn b,.lqn .sm{display:block}
+/* الشريك: أزرار المالك ما تطلع له */
+html.partner #gsel,html.partner [data-rm],html.partner [data-del],html.partner [data-ted],html.partner [data-trs],html.partner #lvstop,html.partner #lvon{display:none!important}#ptbar{margin:2px 4px 12px}
