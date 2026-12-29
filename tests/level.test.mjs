@@ -12,8 +12,8 @@ const beginner = [1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1], club = [4, 4, 1, 2, 3, 3, 3,
 const q = (sk, exp = [4, 4, 2], fit = 2) => [...exp.map(x => [x, 0]), ...sk, [fit, 0], [0, 0], [1, 0]];
 const C = [[8, 2], [8, 1], [8, 1], [6, 0], [3, 7]], Cp = [[8, 3], [8, 2], [8, 2], [8, 0], [4, 9]], Cm = [[7, 0], [6, 0], [5, 0], [4, 0], [2, 9]], D0 = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0]];
 const S = (...x) => L.level(L.pack(q(...x)));
-const pB = (cat, st, wins = 5) => [[8, 2], [8, 2], [2, 8], [3, 2], [9, 0], [7, 0], [8, 2], [8, 3], [8, 0], [9, 0], [4, 0], [3, 0], [3, 0], [3, 0], [3, 0], [cat, 0], [st, 0], [wins, 0]];
-const pC = [[6, 0], [4, 0], [1, 0], [2, 0], [4, 0], [1, 0], [6, 0], [8, 1], [1, 0], [5, 0], [2, 0], [2, 0], [2, 0], [2, 0], [2, 0], [0, 0], [0, 0], [5, 0]];
+const pB = (cat, st) => [[8, 2], [8, 2], [2, 8], [3, 2], [9, 0], [7, 0], [8, 2], [8, 3], [8, 0], [9, 0], [4, 0], [3, 0], [3, 0], [3, 0], [3, 0], [cat, 0], [st, 0]];
+const pC = [[6, 0], [4, 0], [1, 0], [2, 0], [4, 0], [1, 0], [6, 0], [8, 1], [1, 0], [5, 0], [2, 0], [2, 0], [2, 0], [2, 0], [2, 0], [0, 0], [0, 0]];
 const F = (p, ...x) => L.level(L.pack([...q(...x), ...p]));
 
 test('القديم NQ1 باقي على مستواه', () => {
@@ -39,6 +39,14 @@ test('الأدق: B وفوق يحتاج بطولات، ويرفع درجة وح�
   assert.equal(F(pB(3, 2), Cp), 'B'); assert.equal(F(pB(3, 3), Cp), 'B+'); assert.equal(F(pB(4, 2), Cp), 'A'); assert.equal(F(pB(4, 2), Cp, undefined, 0), 'B+');
   assert.equal(F(pB(4, 5), C), 'C+'); assert.equal(F(pB(4, 5), Cm), 'C'); assert.equal(F(pC, Cp), 'C'); assert.equal(F(pC, C), 'C'); assert.equal(F(pB(4, 5), Cp, [0, 5, 3]), 'D+');
   const r = L.calc(L.pack([...q(Cp), ...pB(0, 0)])); assert.ok(r.need && r.full);
+});
+
+test('أول نسخة من الأدق (58 حرف) تنقري بمستواها وكلامها', () => {
+  const a = L.pack([...q(Cp), ...pB(3, 3)]), o = w => a + w.toString(36) + '0'; assert.equal(a.length, 56);
+  assert.ok(L.ok(o(5))); assert.equal(L.level(o(5)), L.level(a)); assert.equal(L.kind(o(5)), 'دقيق'); assert.equal(L.decode(L.message('لاعب', o(9))).a, o(9));
+  assert.ok(!L.ok(a + '51') && !L.ok(a + 'b0'));
+  assert.deepEqual([...L.rows(o(7)).at(-1)], ['آخر 10 مباريات', 'فاز 7']); assert.equal(L.rows(a).length, 28); assert.ok(!L.rows(a).some(r => /آخر 10/.test(r[0])));
+  assert.equal(L.rows(o(5)).find(r => r[0] === 'الأخطاء السهلة')[1], '2 أو أقل'); assert.equal(L.rows(a).find(r => r[0] === 'الأخطاء السهلة')[1], 'نادرًا');
 });
 
 test('كل جواب ممكن له مستوى صحيح، والعدد الأكبر ما ينزل', () => {

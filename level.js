@@ -1,4 +1,4 @@
-/* صفحة أسئلة المستوى: 11 سؤال مبدئي ← المستوى ← 18 سؤال أدق (اختياري) ← المستوى الأدق. ما ينرسل شي لحاله.
+/* صفحة أسئلة المستوى: 11 سؤال مبدئي ← المستوى ← 17 سؤال أدق (اختياري) ← المستوى الأدق. ما ينرسل شي لحاله.
    اللي يبي يسجل يضغط «أرسل بياناتي»، يكتب اسمه، وتنرسل أجوبته مشفرة لتطبيق المنظّم.
    S.i: ‎-1 البداية، 0 إلى N-1 الأسئلة. S.at: q سؤال، r النتيجة، n الاسم
    ?b=كود: صندوق المنظّم. الرابط بدون كود يروح لصندوق نقطة الأساسي. لو الصندوق موقوف أو فشل الإرسال: نسخ الرسالة */
@@ -19,7 +19,8 @@ var code=function(){return LVQ.pack(S.a.slice(0,have(N)?N:NQ))};
 if(o&&Array.isArray(o.a)){S.a=o.a.slice(0,N);S.sent=String(o.sent||'');
   if(o.mix&&typeof o.mix==='object')Object.keys(o.mix).forEach(function(k){var q=A[+k],x=o.mix[k];if(q&&q.mix&&Array.isArray(x)&&x.slice().sort().join()===q.o.map(function(_,j){return j}).join())S.mix[k]=x});
   if(Number.isInteger(o.i)&&o.i>=-1&&o.i<N&&have(Math.max(o.i,0)))S.i=o.i;
-  if((o.at==='r'||o.at==='n')&&have(NQ))S.at='r'}
+  if((o.at==='r'||o.at==='n')&&have(NQ))S.at='r';
+  if(o.i===N&&have(N)){S.i=N-1;S.at='r'}} /* كان واقف على سؤال انحذف */
 /* الشكل تلقائي حسب الجهاز. زر الشمس والقمر يعكسه لهالزيارة بس (sessionStorage)، والفتحة الجاية ترجع تلقائي */
 var mq=matchMedia('(prefers-color-scheme: dark)'),sun=document.getElementById('sun'),MK='nuqta-level-mode',pick='';
 try{pick=sessionStorage.getItem(MK)||''}catch(e){}
