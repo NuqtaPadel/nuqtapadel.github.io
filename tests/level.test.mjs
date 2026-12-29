@@ -8,34 +8,62 @@ vm.runInNewContext(src('levelq.js'), box);
 const L = box.module.exports;
 const beginner = [1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1], club = [4, 4, 1, 2, 3, 3, 3, 3, 3, 1, 2], strong = [5, 5, 2, 3, 4, 4, 4, 4, 3, 2, 3];
 
-test('لاعبين معروفين: مبتدئ D، لاعب أسبوعي C، قوي B', () => {
-  assert.equal(L.level(beginner), 'D'); assert.equal(L.level(club), 'C'); assert.equal(L.level(strong), 'B');
-  assert.equal(L.level([6, 6, 4, 4, 5, 5, 5, 5, 4, 1, 1]), 'A');
+// الجديد: مصفوفات [m,s] ← نص. exp = خبرة كاملة
+const q = (sk, exp = [4, 4, 2], fit = 2) => [...exp.map(x => [x, 0]), ...sk, [fit, 0], [0, 0], [1, 0]];
+const C = [[8, 2], [8, 1], [8, 1], [6, 0], [3, 7]], Cp = [[8, 3], [8, 2], [8, 2], [8, 0], [4, 9]], Cm = [[7, 0], [6, 0], [5, 0], [4, 0], [2, 9]], D0 = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0]];
+const S = (...x) => L.level(L.pack(q(...x)));
+const pB = (cat, st, wins = 5) => [[8, 2], [8, 2], [2, 8], [3, 2], [9, 0], [7, 0], [8, 2], [8, 3], [8, 0], [9, 0], [4, 0], [3, 0], [3, 0], [3, 0], [3, 0], [cat, 0], [st, 0], [wins, 0]];
+const pC = [[6, 0], [4, 0], [1, 0], [2, 0], [4, 0], [1, 0], [6, 0], [8, 1], [1, 0], [5, 0], [2, 0], [2, 0], [2, 0], [2, 0], [2, 0], [0, 0], [0, 0], [5, 0]];
+const F = (p, ...x) => L.level(L.pack([...q(...x), ...p]));
+
+test('القديم NQ1 باقي على مستواه', () => {
+  assert.equal(L.level(beginner), 'D'); assert.equal(L.level(club), 'C'); assert.equal(L.level(strong), 'B'); assert.equal(L.kind(strong), 'قديم');
+  assert.equal(L.level([6, 6, 4, 4, 5, 5, 5, 5, 4, 1, 1]), 'A'); assert.equal(L.level([1, 6, 4, 4, 5, 5, 5, 5, 4, 1, 1]), 'D+');
+  assert.equal(L.at(strong, 'hand'), 2); assert.equal(L.at(strong, 'side'), 3); assert.equal(L.rows(club).length, 11);
 });
 
-test('اليد والجهة ما يغيرون المستوى، واللياقة لحالها ما ترفع المبتدئ لـC', () => {
-  for (const h of [1, 2]) for (const s of [1, 2, 3]) assert.equal(L.score([...club.slice(0, 9), h, s]), L.score(club));
-  assert.ok(L.score([...beginner.slice(0, 8), 4, 1, 1]) - L.score([...beginner.slice(0, 8), 1, 1, 1]) <= 3.001);
+test('المبدئي: كل مستوى يطلع من مهاراته، والخبرة سقف وما ترفع', () => {
+  assert.equal(S(C), 'C'); assert.equal(S(Cp), 'C+'); assert.equal(S(Cm), 'C-'); assert.equal(S(D0), 'D');
+  assert.equal(S(Cm, [5, 5, 3]), 'C-'); assert.equal(S(D0, [5, 5, 3], 3), 'D');
+  assert.deepEqual([0, 1, 2, 3].map(y => S(Cp, [y, 5, 3])), ['D+', 'C-', 'C', 'C+']);
+  assert.equal(S(Cp, [5, 1, 3]), 'C'); assert.equal(S(Cp, [5, 5, 0]), 'C');
 });
 
-test('جواب أعلى ما ينزل المستوى، وأقل من 3 شهور ما يتعدى D+', () => {
-  L.Q.slice(0, 9).forEach((q, i) => { let last = -1; q.o.forEach((_, k) => { const a = [...club]; a[i] = k + 1; assert.ok(L.score(a) > last); last = L.score(a); }); });
-  assert.equal(L.level([1, 6, 4, 4, 5, 5, 5, 5, 4, 1, 1]), 'D+');
+test('الزجاج الضعيف يحد النتيجة، واللياقة الضعيفة تنزل درجة والعالية ما ترفع', () => {
+  assert.equal(S([Cp[0], [2, 0], Cp[2], Cp[3], Cp[4]]), 'D+');
+  assert.equal(S(C, undefined, 0), 'C-'); assert.equal(S(C, undefined, 3), 'C'); assert.equal(S(D0, undefined, 0), 'D');
 });
 
-test('الرسالة ترجع نفس الأجوبة والاسم، حتى لو تغيرت الأرقام أو انحاطت وسط كلام', () => {
-  const m = L.message('  لاعب   تجربة ', club);
-  assert.ok(m.startsWith('الاسم:'));
-  assert.ok(m.includes('المستوى: \u2066C\u2069'));
-  for (const t of [m, 'هلا، أبي أسجل في بطولات نقطة 🎾\n' + m, 'السلام عليكم\n' + m + '\nشكرًا', m.replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace('NQ١', 'NQ1')]) {
-    const r = L.decode(t); assert.deepEqual([...r.a], club); assert.equal(r.name, 'لاعب تجربة');
+test('الأدق: B وفوق يحتاج بطولات، ويرفع درجة وحدة بس، وينزل بدون حد', () => {
+  assert.equal(F(pB(0, 0), Cp), 'C+'); assert.equal(F(pB(2, 2), Cp), 'C+'); assert.equal(F(pB(2, 3), Cp), 'B'); assert.equal(F(pB(3, 1), Cp), 'C+');
+  assert.equal(F(pB(3, 2), Cp), 'B'); assert.equal(F(pB(3, 3), Cp), 'B+'); assert.equal(F(pB(4, 2), Cp), 'A'); assert.equal(F(pB(4, 2), Cp, undefined, 0), 'B+');
+  assert.equal(F(pB(4, 5), C), 'C+'); assert.equal(F(pB(4, 5), Cm), 'C'); assert.equal(F(pC, Cp), 'C'); assert.equal(F(pC, C), 'C'); assert.equal(F(pB(4, 5), Cp, [0, 5, 3]), 'D+');
+  const r = L.calc(L.pack([...q(Cp), ...pB(0, 0)])); assert.ok(r.need && r.full);
+});
+
+test('كل جواب ممكن له مستوى صحيح، والعدد الأكبر ما ينزل', () => {
+  for (const [i, Q] of L.ALL.entries()) {
+    if (!Q.v) continue; let last = -1;
+    for (let m = 0; m <= (Q.o ? Q.o.length - 1 : 10); m++) { let low = 9;
+      for (let s = 0; s <= 11; s++) if (L.okA(i, [m, s])) { const v = Q.v(m, s); assert.ok(Number.isInteger(v) && v >= 0 && v <= 5, Q.k + m + s); low = Math.min(low, v); }
+      assert.ok(low < 9, Q.k + m); if (!Q.o) { assert.ok(low >= last, Q.k + m); last = low; } }
   }
 });
 
-test('رمز ناقص أو مغيّر أو غير موجود يرجع null، والاسم ما يدخل وسوم', () => {
-  const c = L.encode(club);
-  for (const t of ['', 'هلا', c.slice(0, -1), c + '4', c.slice(0, 4) + '9' + c.slice(5), c.replace(/^NQ1-4/, 'NQ1-3')]) assert.equal(L.decode(t), null, t);
-  assert.equal(L.decode('الاسم: <img src=x>\n' + c).name, 'img src=x');
+test('أجوبة ناقصة أو غلط ما تنقبل', () => {
+  const g = L.pack(q(C)); assert.ok(L.ok(g) && L.ok(L.pack([...q(C), ...pC])));
+  for (const x of ['', g.slice(2), g + '00', g.replace(/^./, '9'), L.pack(q([[8, 0], ...C.slice(1)])), L.pack(q([[7, 1], ...C.slice(1)])), L.pack([...q(C), ...pB(0, 3)]), L.pack([...q(C), ...pB(3, 0)]), null, {}]) assert.ok(!L.ok(x), String(x));
+});
+
+test('الرسالة ترجع نفس الأجوبة والاسم، القديمة والجديدة', () => {
+  for (const a of [club, L.pack(q(C)), L.pack([...q(Cp), ...pB(3, 3)])]) {
+    const m = L.message('  لاعب   تجربة ', a);
+    for (const t of [m, 'هلا، أبي أسجل 🎾\n' + m, m + '\nشكرًا', m.replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])]) { const r = L.decode(t); assert.deepEqual(typeof a === 'string' ? r.a : [...r.a], a); assert.equal(r.name, 'لاعب تجربة'); }
+    const c = L.encode(a), last = c.slice(-1) === '1' ? '2' : '1';
+    for (const t of [c.slice(0, -1), c + '4', c.slice(0, -1) + last, c.slice(0, 5) + c.slice(6)]) assert.equal(L.decode(t), null, t);
+    assert.equal(L.decode('الاسم: <img src=x>\n' + c).name, 'img src=x');
+  }
+  assert.equal(L.decode(''), null); assert.equal(L.decode('هلا'), null);
 });
 
 test('صفحة اللاعب: ملفاتها موجودة في sw.js وبدون سكربت داخلي', () => {
@@ -55,4 +83,7 @@ test('الطلب المشفر: يفتحه مفتاح المنظّم بس، وأ�
   for (const bad of ['', 'v1.a.b.c', x.slice(0, -6) + 'AAAA==', 'x'.repeat(9999), null]) assert.equal(await L.open(k.key, id, bad), null);
   assert.equal(await L.open(k.key, id, await L.seal(k.pub, id, { name: '', a: club, t: 5 })), null);
   assert.equal(await L.open(k.key, id, await L.seal(k.pub, id, { name: 'لاعب', a: [9, ...club.slice(1)], t: 5 })), null);
+  const n = L.pack([...q(Cp), ...pB(3, 3)]), y = await L.seal(k.pub, id, { name: 'لاعب', a: n, t: 5 }); assert.ok(y.length < 1500);
+  assert.equal((await L.open(k.key, id, y)).a, n);
+  assert.equal(await L.open(k.key, id, await L.seal(k.pub, id, { name: 'لاعب', a: n.slice(1), t: 5 })), null);
 });
