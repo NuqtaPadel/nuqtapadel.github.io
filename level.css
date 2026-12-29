@@ -34,7 +34,6 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .court .pl{fill:#1C55B5}.court .bg{fill:none;stroke:#fff;stroke-width:1.5;opacity:.26}.court .ln{stroke:#fff;stroke-width:1.5;opacity:.6}
 .court .nt{stroke:#fff;stroke-width:3;stroke-dasharray:3 2}.court .dn{fill:#CDEB4B}.court .td{fill:#fff;opacity:.55}
 .court .bl{fill:#CDEB4B;stroke:#10263B;stroke-width:2}.court text{font:700 15px "Thmanyah Sans",system-ui,sans-serif;fill:#10263B}
-.lbl{display:flex;justify-content:space-between;color:var(--dim);font-size:15px;margin:4px 4px 10px}.lbl b{color:var(--big)}
 /* رسمة السؤال: ألوانها ثابتة بالوضعين */
 .pic{flex:none;margin:0 0 14px;border-radius:16px;overflow:hidden;background:#A9C3EA;aspect-ratio:7/4}
 .pic img,.pic svg{display:block;width:100%;height:100%}.pic text{font-family:"Thmanyah Sans",system-ui,sans-serif;font-weight:700}
@@ -73,5 +72,18 @@ input::placeholder{color:var(--dim)}
 @media(hover:hover){.ig:hover{background:var(--up)}}
 .ns{padding:24px;text-align:center}
 @media(prefers-reduced-motion:no-preference){.court .go2{transition:transform .38s cubic-bezier(.3,.7,.3,1)}.q.new,.res{animation:in .2s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
-@media(max-height:640px){.lbl{margin-bottom:12px}.num{font-size:46px;margin-top:6px}.two2 .opt{min-height:52px}h1{font-size:26px}.opts{gap:8px;margin-top:14px}.opt{min-height:48px;padding-block:6px}.lvl{font-size:76px}}
-@media(max-height:800px){.pic{width:min(100%,37dvh);min-width:210px;margin-inline:auto;margin-bottom:8px}.ball{max-width:52px}.num{font-size:40px}.lbl{margin-bottom:6px}}
+@media(max-height:640px){.num{font-size:46px;margin-top:6px}.two2 .opt{min-height:52px}h1{font-size:26px}.opts{gap:8px;margin-top:14px}.opt{min-height:48px;padding-block:6px}.lvl{font-size:76px}}
+.edits{display:grid;grid-template-columns:1fr 1fr;gap:10px}.edits button{min-height:48px;padding:6px 8px;border:1.5px solid var(--line);border-radius:14px;background:none;font-size:15px;line-height:1.3}
+/* السؤال كله بشاشة وحدة بدون سكرول: الرسمة تاخذ الباقي من الطول، ولما يطلع السؤال الصغير تختفي ويبقى الجواب المختار بس */
+.qz{padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+.page:has(.qz) .sun,.page:has(.qz) .lang{top:calc(8px + env(safe-area-inset-top))}
+.qz .court{flex:none;margin-top:2px}
+.qz .pic{flex:1 1 0;min-height:96px;max-height:min(230px,calc((min(100vw,460px) - 40px)*4/7));aspect-ratio:auto;width:100%;margin:10px 0}
+/* أطراف الرسمة في الجوال القصير تكمل أرضية الملعب */
+.qz .pic:not(.lv){background:linear-gradient(#A9C3EA 79.5%,#fff 79.5% 81%,#1C55B5 81%)}
+.qz .q{gap:4px;margin-bottom:0}.qz .q.small{margin-top:14px}.qz h1{font-size:24px}.qz .q>.dim{font-size:16px;line-height:1.4}
+.qz .num{font-size:36px;margin:2px 0 0}.qz .ball{max-width:48px}.qz .balls{gap:2px 6px}
+.qz .opts{grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.qz .opts.three{grid-template-columns:repeat(3,1fr)}.qz .opt{min-height:52px;padding:6px 12px;font-size:16px;line-height:1.3}.qz small{font-size:13px}
+.qz .small>.opts{grid-template-columns:1fr}.qz .small>.opts .opt:not([aria-pressed=true]){display:none}.opt u{margin-inline-start:auto;padding-inline-start:12px;font-size:14px;font-weight:400;text-underline-offset:4px}
+.qz .fu{margin-top:6px;padding-top:10px}.qz .fu>b{font-size:19px}.qz .nx{margin-top:auto;min-height:52px}.qz .q+.nx{margin-top:auto}.qz .q:has(+.nx){margin-bottom:10px}
+@media(max-height:600px){.qz h1{font-size:21px}.qz .q>.dim{font-size:15px}.qz .ball{max-width:44px}.qz .num{font-size:30px}.qz .opt{min-height:48px;font-size:15px}.qz .pic{margin:8px 0}.qz .q.small{margin-top:8px}}
