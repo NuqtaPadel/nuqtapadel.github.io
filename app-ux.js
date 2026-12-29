@@ -119,7 +119,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){$$(
 /* ---------- بعد كل رسم ---------- */
 X.after=function(tab){var v=document.getElementById('v-'+tab);if(!v)return;
   syncSeg(v);if(tab==='play'){courts(v);names(v);}layout(v,tab);hideNums(v);
-  var b=$('#tabs [data-t=org]'),n=A().unpaid,bd=b&&$('.badge',b);if(b){if(n>0){if(!bd){bd=mk('span','badge');b.append(bd);}bd.textContent=n;}else if(bd)bd.remove();}
+  var b=$('#tabs [data-t=org]'),n=A().newReqs,bd=b&&$('.badge',b);if(b){if(n>0){if(!bd){bd=mk('span','badge');b.append(bd);}bd.textContent=n;}else if(bd)bd.remove();A().pushBadge(n);}
   UX.fitLater();if(window.MOTION)MOTION.after(tab);};
 addEventListener('resize',function(){var w=innerWidth>=760;if(w!==wideNow){wideNow=w;A().render();}});
 

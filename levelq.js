@@ -44,7 +44,13 @@ async function open(key,id,txt){try{if(typeof txt!=='string'||txt.length>1500)re
  const o=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(iv),additionalData:new TextEncoder().encode(id)},k,ub(c)))),a=/^\d{11}$/.test(o.a)?[...o.a].map(Number):null,name=cleanName(o.n);
  return ok(a)&&name&&Number.isFinite(o.t)?{id,dev:/^[0-9a-f]{16}$/.test(o.i)?o.i:id,name,a,t:o.t}:null}catch(_){return null}}
 /* مشروع Firebase لطلبات اللاعبين بس، منفصل عن البطولات: لو أحد أغرقه ما تتأثر النتايج المباشرة ولا ربط الأجهزة. قواعده في docs/requests-firestore.rules */
-const base=()=>{let o='';try{o=localStorage.getItem('padel-fb-base')||''}catch(_){}return o?o.replace(/t\/$/,'q/'):'https://firestore.googleapis.com/v1/projects/nuqta-requests/databases/(default)/documents/q/'};
+const base=fb=>{let o=fb||'';try{o=o||localStorage.getItem('padel-fb-base')||''}catch(_){}return o?o.replace(/t\/$/,'q/'):'https://firestore.googleapis.com/v1/projects/nuqta-requests/databases/(default)/documents/q/'};
+/* رابط مرسل الإشعارات (docs/push-sender.gs). فاضي = الإشعارات مخفية */
+const PUSH_URL='https://script.google.com/macros/s/AKfycbyOXKyM1XzeuqbhqZ5KhHOd2-XA7js1ilI2etW4LmEdlQBULJ1dabjifopSb9a851Mx/exec';
+const pushUrl=()=>{let o='',t='';try{o=localStorage.getItem('padel-push-url')||'';t=localStorage.getItem('padel-fb-base')||''}catch(_){}return /^http:\/\/localhost:\d+\//.test(o)?o:t?'':PUSH_URL};
+/* الصندوق ومفتاحه لـ sw.js، لأنه ما يقدر يقرا localStorage. pushBox(x) يحفظ، pushBox(null) يمسح، pushBox() يقرا */
+const pushBox=x=>new Promise((ok,no)=>{const q=indexedDB.open('padel-push',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onerror=()=>no(q.error);
+ q.onsuccess=()=>{const d=q.result,t=d.transaction('kv',x===undefined?'readonly':'readwrite'),s=t.objectStore('kv'),r=x===undefined?s.get('box'):x?s.put(x,'box'):s.delete('box');t.oncomplete=()=>{d.close();ok(x===undefined?r.result:undefined)};t.onerror=()=>{d.close();no(t.error)}}});
 const hex16=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');
-return{base,hex16,boxNew,seal,open,Q,LV,TX,ok,score,level,encode,decode,cleanName,message,at}})();
+return{base,pushUrl,pushBox,hex16,boxNew,seal,open,Q,LV,TX,ok,score,level,encode,decode,cleanName,message,at}})();
 if(typeof module!=='undefined'&&module.exports)module.exports=LVQ;

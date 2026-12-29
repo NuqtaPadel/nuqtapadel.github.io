@@ -1,5 +1,5 @@
 /* فتح سريع وبدون نت (من sw-template.js): الشبكة أولًا، ولو ما ردّت خلال ثانيتين يفتح من الذاكرة. غيّر V مع كل نشر */
-const V = 'padel-v72';
+const V = 'padel-v74';
 const SHELL = ['./', 'index.html', 'ux-kit.css', 'ux-kit.js', 'app.css', 'motion.js', 'app-ux.js', 'app.js', 'boot.js', 'land.js', 'sched.js', 'levelq.js', 'partner.js', 'level.html', 'level.css', 'level.js', 'manifest.webmanifest', 'thmanyah-sans-regular.woff2', 'thmanyah-sans-bold.woff2', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('padel-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -26,3 +26,19 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(res => { const c = res.clone(); caches.open(V).then(x => x.put(e.request, c)); return res; })));
   }
 });
+/* إشعار طلب جديد: يوصل فاضي من المرسل، والاسم ينقرا هنا من الصندوق المشفر. لو تعذر، يطلع بدون اسم (الآيفون يلغي الإشعارات لو ما عرضنا شي) */
+importScripts('levelq.js');
+async function newest() {
+  const x = await LVQ.pushBox(); if (!x) return null;
+  const r = await fetch(LVQ.base(x.fb) + x.c + '?mask.fieldPaths=g', {cache: 'no-store'}), g = (((await r.json()).fields.g.mapValue) || {}).fields || {};
+  const L = (await Promise.all(Object.entries(g).filter(([k]) => /^r[0-9a-f]{16}$/.test(k)).slice(0, 200).map(([k, v]) => LVQ.open(x.key, k, v.stringValue)))).filter(Boolean);
+  return L.sort((a, b) => b.t - a.t)[0] || null;
+}
+self.addEventListener('push', e => e.waitUntil((async () => {
+  let r = null; try { r = await Promise.race([newest(), new Promise(z => setTimeout(z, 6000))]); } catch (_) {}
+  await self.registration.showNotification('طلب تسجيل جديد', {body: r ? `${r.name} · المستوى \u2066${LVQ.level(r.a)}\u2069` : 'لاعب أرسل بياناته. افتح التسجيل وشوفه.', icon: 'icon-192.png', tag: r ? r.id : 'req', lang: 'ar', dir: 'rtl'});
+})()));
+self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil((async () => {
+  const L = await self.clients.matchAll({type: 'window', includeUncontrolled: true}), c = L.find(w => !/\/level(\.html)?$|[?&](w|join)=/.test(w.url));
+  if (c) { await c.focus(); c.postMessage('open-reg'); } else await self.clients.openWindow('./?open=reg');
+})()); });

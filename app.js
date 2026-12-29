@@ -1343,7 +1343,7 @@ function regPage(){const R=regOf(),cap=regCap(),P=PP||(PP=ppLoad()),d=ppDate(P.d
   <div class="stats"><div class="stat"><b>${inn.length}/${cap}</b><span>مسجلين</span></div><div class="stat"><b>${paid}</b><span>دفعوا</span></div><div class="stat"><b>${wait.length}</b><span>انتظار</span></div></div>
   <div class="sh"><span>المقاعد</span></div><div class="balls" role="img" aria-label="دفعوا ${paid} من ${cap}">${Array.from({length:cap},(_,i)=>`<i${i<paid?' class="on"':''}></i>`).join('')}</div><div class="grp">${inn.map(rowE).join('')||'<div class="pend">اضغط على أسماء اللي يسجلون تحت، بترتيب تسجيلهم.</div>'}</div>
   ${wait.length?`<div class="sh"><span>قائمة الانتظار</span></div><div class="grp">${wait.map((e,i)=>rowE(e,cap+i)).join('')}</div><p class="foot">إذا أحد من المقاعد انشال، أول واحد في الانتظار يطلع مكانه تلقائياً.</p>`:''}
-  <div class="sh"><span>أسئلة المستوى</span></div>${lqHTML()}<div class="grp">${lvBox()?'':`<button class="rw orow" id="lvon"><span class="gr">شغّل استقبال الطلبات<div class="sm">اللاعب يضغط «أرسل»، ويطلع لك طلبه هنا بدون نسخ ولصق</div></span><span class="chev">‹</span></button>`}<button class="rw orow" id="lvpaste"><span class="gr">الصق رسالة لاعب<div class="sm">يطلع مستواه وتنحفظ إجاباته في ملفه</div></span><span class="chev">‹</span></button><button class="rw orow" id="lvlink"><span class="gr">انسخ رابط الأسئلة</span></button>${lvBox()?`<button class="rw orow" id="lvstop"><span class="gr">وقّف الاستقبال أو غيّر الرابط</span><span class="chev">‹</span></button>`:''}</div>
+  <div class="sh"><span>أسئلة المستوى</span></div>${lqHTML()}<div class="grp">${lvBox()?'':`<button class="rw orow" id="lvon"><span class="gr">شغّل استقبال الطلبات<div class="sm">اللاعب يضغط «أرسل»، ويطلع لك طلبه هنا بدون نسخ ولصق</div></span><span class="chev">‹</span></button>`}<button class="rw orow" id="lvpaste"><span class="gr">الصق رسالة لاعب<div class="sm">يطلع مستواه وتنحفظ إجاباته في ملفه</div></span><span class="chev">‹</span></button><button class="rw orow" id="lvlink"><span class="gr">انسخ رابط الأسئلة</span></button>${PUSH.row()}${lvBox()?`<button class="rw orow" id="lvstop"><span class="gr">وقّف الاستقبال أو غيّر الرابط</span><span class="chev">‹</span></button>`:''}</div>
   <div class="sh"><span>سجّل لاعب</span></div><div class="chips ngrid">${avail.map(p=>`<button class="chip" data-rgadd="${esc(p.id)}">${esc(p.name)}</button>`).join('')}${addOpen?`<form class="addf" id="rgaddf"><input id="rgnew" placeholder="اسم اللاعب" maxlength="30" aria-label="اسم اللاعب" enterkeyhint="done"><button>أضف</button></form>`:'<button class="chip nadd" id="rgaddtile">+ لاعب جديد</button>'}</div>
   <div style="margin-top:22px"><button class="btn pri" id="rggo" ${inn.length>=4?'':'disabled'}>ولّد جدول البطولة بالمسجلين (${inn.length})</button>
   ${inn.length-paid>0&&inn.length>=4?`<p class="foot" style="text-align:center">${inn.length-paid} ما دفعوا للحين.</p>`:''}
@@ -1451,6 +1451,45 @@ async function lqTick(){if(GUEST||DEMO||lqBusy||document.visibilityState!=='visi
     if(del.length)await lqWrite(x,{},del.map(i=>'g.'+i))}catch(e){}
   lqBusy=false}
 if(!GUEST&&!DEMO){setInterval(lqTick,15000);setTimeout(lqTick,1500);document.addEventListener('visibilitychange',lqTick);addEventListener('online',lqTick)}
+/* إشعارات الجوال لطلبات اللاعبين. المرسل سكربت صغير في حساب Google (docs/push-sender.gs): يعرف إن فيه طلب جديد بس، وما يقدر يقرا الاسم.
+   sw.js على جوال المنظّم هو اللي يجيب الطلب ويفك تشفيره، ومفتاح الصندوق محفوظ له في IndexedDB (padel-push).
+   لو PUSH_URL فاضي في levelq.js، الميزة كلها مخفية */
+const PUSH=(()=>{
+const LK='padel-push',URLP=LVQ.pushUrl(),sup='serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),app=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+let st={};try{st=JSON.parse(localStorage.getItem(LK)||'{}')||{}}catch(e){}
+const keep=()=>{try{localStorage.setItem(LK,JSON.stringify(st))}catch(e){}};
+const usable=()=>!!URLP&&!GUEST&&!DEMO&&!!lvBox();
+const on=()=>!!st.c&&sup&&Notification.permission==='granted';
+/* text/plain عشان المتصفح ما يسوي طلب تمهيدي، وسكربت Google ما يرد عليه */
+async function call(o){const ab=new AbortController(),t=setTimeout(()=>ab.abort(),25000);try{const r=await fetch(URLP,{method:'POST',body:JSON.stringify(o),signal:ab.signal}),j=await r.json();if(!j.ok)throw new Error(j.e||'push');return j}finally{clearTimeout(t)}}
+/* يثبت للمرسل إن الجهاز جهاز المنظّم: السر الحالي للصندوق، والسيرفر عنده بصمته بس */
+async function enlist(sub){const x=lvBox();for(let i=0;;i++){const n=(await lqNet(x.c+'?mask.fieldPaths=n')).fields.n.stringValue;
+  try{const j=await call({a:'on',c:x.c,x:await lqSec(x.key,n),ep:sub.endpoint,k:st.k||''});st={c:x.c,k:j.k,ep:sub.endpoint};keep();await LVQ.pushBox({c:x.c,key:x.key,fb:/localhost/.test(LVQ.base())?LVQ.base().replace(/q\/$/,'t/'):''});return}catch(e){if(e.message!=='proof'||i)throw e}}}
+async function turnOn(){
+  if(await Notification.requestPermission()!=='granted')return'no';
+  const reg=await navigator.serviceWorker.ready,g=await(await fetch(URLP)).json(),want=Uint8Array.from(atob(g.pub.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+  let s=await reg.pushManager.getSubscription();if(s){const k=new Uint8Array(s.options.applicationServerKey||0);if(k.length!==want.length||k.some((v,i)=>v!==want[i])){await s.unsubscribe();s=null}}
+  s=s||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:want});
+  await enlist(s);return''}
+async function turnOff(){const o=st;st={};keep();await LVQ.pushBox(null).catch(()=>{});try{const s=await(await navigator.serviceWorker.ready).pushManager.getSubscription();if(s)await s.unsubscribe()}catch(e){}badge(0);if(o.ep)await call({a:'off',ep:o.ep,k:o.k}).catch(()=>{})}
+/* لو تغيّر رابط الاستقبال أو جدد النظام العنوان: نسجل من جديد بدون ما نسأله */
+let busy=false;async function sync(){if(!usable()||!on()||busy)return;busy=true;try{const s=await(await navigator.serviceWorker.ready).pushManager.getSubscription();if(!s){st={};keep();safeRender()}else if(s.endpoint!==st.ep||lvBox().c!==st.c)await enlist(s)}catch(e){}busy=false}
+function badge(n){try{if(n&&on())navigator.setAppBadge(n).catch(()=>{});else if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{})}catch(e){}}
+function row(){if(!usable())return'';const w=(t)=>`<div class="rw"><span class="gr">إشعارات الجوال<div class="sm">${t}</div></span></div>`;
+  if(ios&&!app)return w('افتح التطبيق من أيقونته في الشاشة الرئيسية، ومن هناك تفعّلها');
+  if(!sup)return w('هذا المتصفح ما يدعمها');
+  if(Notification.permission==='denied')return w('مقفولة من إعدادات الجوال. افتح الإعدادات ← الإشعارات ← التطبيق، واسمح بها');
+  return`<div class="rw"><span class="gr">إشعارات الجوال<div class="sm">يرن جوالك إذا لاعب أرسل بياناته، حتى والتطبيق مقفل</div></span><button class="sw" role="switch" id="pushsw" aria-label="إشعارات الجوال" aria-checked="${on()}"></button></div>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('#pushsw');if(!b||b.disabled)return;b.disabled=true;
+  if(on()){await turnOff();render();toast('وقفت إشعارات الجوال');return}
+  b.setAttribute('aria-checked','true');let r;try{r=await turnOn()}catch(err){r='net'}render();
+  toast(r===''?'اشتغلت. أول طلب جديد يرن على جوالك':r==='no'?'ما انسمح بالإشعارات':'ما اشتغلت، تأكد من النت وجرّب مرة ثانية')});
+const openReg=()=>{if(!GUEST&&groups.length)APP.go('org','reg')};
+if(sup)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='open-reg'){openReg();lqTick()}});
+if(QS.get('open')==='reg'){history.replaceState(null,'',location.pathname);setTimeout(openReg,0)}
+if(URLP&&!GUEST&&!DEMO){setTimeout(sync,3000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()})}
+return{row,badge,sync,on}})();
 document.addEventListener('submit',e=>{if(e.target.id==='lvf'){e.preventDefault();lvRead(e.target.t.value)}});
 function vouchSheet(){const V=vouchers().filter(v=>v.ok);
   openSheet(`<h4>المقاعد المجانية</h4><p>للثاني، وللثالث إذا كانت البطولة 12 لاعب وأكثر. صالحة 4 بطولات.</p>
@@ -2295,7 +2334,9 @@ if(!inClaude){
 }
 /* واجهة صغيرة لملف app-ux.js (الشكل والتجربة بس) */
 window.APP={fmtSheet,get fmtName(){if(!groups.length||isTourG(grp()))return '';const f=fmtOf(Object.assign({},cfg,grp().fmt||{}));return f.mode==='fixed'?'فرق ثابتة':f.fmt==='mex'?'مكسيكانو':'أمريكانو'},get tab(){return tab},get orgPage(){return orgPage},get db(){return db},DEMO,GUEST,get JOINED(){return !!JOIN},get ACCT(){return !!AC},PARTNER:!!PARTNER,get PTN(){return !!ptG()},ptSheet,ptMySheet,ptJoinSheet,acSheet,get SYNC(){return !!SYB()},joinSheet,syLeave,render,openSheet,closeSheet,toast,identSheet,rosterSheet,groupSheet,setDemo,backup,
-  get unpaid(){try{const g=farTour()||grp(),L=(g&&g.reg&&g.reg.list)||[];return L.slice(0,regCap()).filter(e=>!(e.paid||e.free)).length+Math.min(lqList().length,99)}catch(e){return 0}},
+  /* الرقم الأحمر على «المنظّم»: طلبات اللاعبين الجديدة بس. اللي ما دفعوا ما يطلع عنهم إشعار */
+  pushBadge:n=>PUSH.badge(n),
+  get newReqs(){try{return Math.min(lqList().length,99)}catch(e){return 0}},
   go(t,op){if(t==='org'&&op)toTour();tab=t;if(op!==undefined)orgPage=op;render();window.scrollTo(0,0)},
   // للحركات (motion.js): قراءة بس
   mot(){if(!groups.length)return null;const a=active(),s=a||sessions[0];if(!s)return{sid:null,gid};const {arr,eq}=rankFor(s),u=arr[0]&&arr[0].team?'w':eq?'p':'a';
