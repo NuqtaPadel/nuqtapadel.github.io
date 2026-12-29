@@ -95,3 +95,19 @@ test('الطلب المشفر: يفتحه مفتاح المنظّم بس، وأ�
   assert.equal((await L.open(k.key, id, y)).a, n);
   assert.equal(await L.open(k.key, id, await L.seal(k.pub, id, { name: 'لاعب', a: n.slice(1), t: 5 })), null);
 });
+
+test('الإنجليزي: كل نص يشوفه اللاعب مترجم، وما بقى عربي', () => {
+  const b = { module: { exports: {} } }; vm.runInNewContext(src('levelen.js'), b); const en = b.module.exports, need = new Set([...L.G, ...Object.values(L.TX), ...L.P.filter(q => q.v).map(q => q.l)]);
+  for (const Q of L.ALL) { for (const t of [Q.q, Q.h, Q.n, ...(Q.o || []), ...(Q.d || [])]) if (t) need.add(t);
+    if (Q.f) for (let m = 0; m <= (Q.o ? Q.o.length - 1 : 10); m++) { const f = Q.f(m); if (f) for (const t of [f.q, f.n, ...(f.o || [])]) if (t) need.add(t); } }
+  assert.deepEqual([...need].filter(t => !en[t]), []);
+  assert.deepEqual(Object.values(en).filter(t => /[\u0600-\u06ff]/.test(t)), []);
+  assert.deepEqual(Object.keys(en).filter(t => !need.has(t)), []);
+});
+
+test('كل سؤال له رسمة: ملف موجود، أو رسمة تنرسم مع كل جواب وبكل لغة', () => {
+  const b = { module: { exports: {} } }; vm.runInNewContext(src('levelart.js'), b); const A = b.module.exports;
+  for (const Q of L.ALL) { const f = A.src(Q.k);
+    if (f) { const s = src(f); assert.ok(s.startsWith('<svg') && !/<script|<image|href="http/.test(s), f); continue; }
+    for (const en of [false, true]) for (const m of [undefined, ...Array(Q.o ? Q.o.length : 11).keys()]) { const h = A.html(Q.k, m, en); assert.ok(h.includes('<svg') && !/NaN|undefined| style=/.test(h), Q.k + m); if (en) assert.ok(!/[\u0600-\u06ff]/.test(h), Q.k); } }
+});

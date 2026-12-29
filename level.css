@@ -20,10 +20,11 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .alt{display:block;width:100%;min-height:48px;border:0;background:none;color:var(--fg);text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--line)}
 .start{margin:auto 0;display:grid;gap:14px}.start img{border-radius:22px;display:block}.start h1{font-size:40px}.start .go{margin-top:14px}
 .page{position:relative;max-width:460px;margin:0 auto}
-.sun{position:absolute;z-index:1;top:calc(18px + env(safe-area-inset-top));left:10px;width:44px;height:44px;padding:0;border:0;background:none;color:var(--dim)}
+.sun{position:absolute;z-index:1;top:calc(18px + env(safe-area-inset-top));inset-inline-end:10px;width:44px;height:44px;padding:0;border:0;background:none;color:var(--dim)}
 .sun svg{display:block;width:22px;height:22px;margin:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sun .s,.sun.d .n{display:none}.sun.d .s{display:inline}
-.top{padding-left:40px;display:flex;align-items:center;justify-content:space-between;min-height:44px}
+.lang{position:absolute;z-index:1;top:calc(18px + env(safe-area-inset-top));inset-inline-end:54px;min-width:44px;height:44px;padding:0 6px;border:0;background:none;color:var(--dim);font-weight:700;font-size:16px}
+.top{padding-inline-end:88px;display:flex;align-items:center;justify-content:space-between;min-height:44px}
 .back{min-height:44px;min-width:64px;padding:0;border:0;background:none;text-align:start;color:var(--dim)}
 .cnt{color:var(--dim);font-variant-numeric:tabular-nums}
 /* ملعب التقدم */
@@ -33,9 +34,12 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .court .pl{fill:#1C55B5}.court .bg{fill:none;stroke:#fff;stroke-width:1.5;opacity:.26}.court .ln{stroke:#fff;stroke-width:1.5;opacity:.6}
 .court .nt{stroke:#fff;stroke-width:3;stroke-dasharray:3 2}.court .dn{fill:#CDEB4B}.court .td{fill:#fff;opacity:.55}
 .court .bl{fill:#CDEB4B;stroke:#10263B;stroke-width:2}.court text{font:700 15px "Thmanyah Sans",system-ui,sans-serif;fill:#10263B}
-.lbl{display:flex;justify-content:space-between;color:var(--dim);font-size:15px;margin:6px 4px 20px}.lbl b{color:var(--big)}
+.lbl{display:flex;justify-content:space-between;color:var(--dim);font-size:15px;margin:4px 4px 10px}.lbl b{color:var(--big)}
+/* رسمة السؤال: ألوانها ثابتة بالوضعين */
+.pic{flex:none;margin:0 0 14px;border-radius:16px;overflow:hidden;background:#A9C3EA;aspect-ratio:7/4}
+.pic img,.pic svg{display:block;width:100%;height:100%}.pic text{font-family:"Thmanyah Sans",system-ui,sans-serif;font-weight:700}
 /* 10 كرات */
-.num{font-size:60px;line-height:1;font-weight:700;color:var(--big);text-align:center;margin:12px 0 2px;font-variant-numeric:tabular-nums}.num.no{color:var(--line)}
+.num{font-size:48px;line-height:1;font-weight:700;color:var(--big);text-align:center;margin:6px 0 0;font-variant-numeric:tabular-nums}.num.no{color:var(--line)}
 .balls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;justify-items:center}
 .ball{width:100%;max-width:60px;min-width:0;aspect-ratio:1;padding:3px;border:0;background:none;border-radius:50%}.ball svg{display:block;width:100%}
 .ball circle{fill:var(--up);stroke:var(--line);stroke-width:2}.ball path{fill:none;stroke:var(--line);stroke-width:2}
@@ -43,8 +47,8 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .zero{display:block;margin-inline:auto;justify-self:center;min-height:44px;padding:4px 18px;border:0;border-radius:12px;background:none;text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--line)}
 .zero[aria-pressed=true]{background:var(--hi);color:var(--on);font-weight:700;text-decoration:none}
 .fu{border-top:1.5px solid var(--line);margin-top:10px;padding-top:16px}.fu>b{font-size:20px}.fu .opts{margin-top:10px}
-.nx{margin-top:auto}.q+.nx{margin-top:auto}.q:has(+.nx){margin-bottom:22px}
-.q{display:grid;gap:8px}.opts{display:grid;gap:10px;margin-top:22px}
+.nx{margin-top:auto;position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));z-index:1;box-shadow:0 0 0 10px var(--bg)}.nx:disabled{position:static;box-shadow:none}.fu{scroll-margin-bottom:92px}.q+.nx{margin-top:auto}.q:has(+.nx){margin-bottom:22px}
+.q{display:grid;gap:8px}.opts{display:grid;gap:10px;margin-top:14px}
 .opt{display:flex;align-items:center;min-height:56px;width:100%;padding:10px 18px;text-align:start;background:var(--up);border:1.5px solid transparent;border-radius:14px;line-height:1.4}
 .opt[aria-pressed=true]{background:var(--hi);color:var(--on);font-weight:700}
 small{display:block;font-size:14px;font-weight:400;opacity:.8}
@@ -70,3 +74,4 @@ input::placeholder{color:var(--dim)}
 .ns{padding:24px;text-align:center}
 @media(prefers-reduced-motion:no-preference){.court .go2{transition:transform .38s cubic-bezier(.3,.7,.3,1)}.q.new,.res{animation:in .2s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
 @media(max-height:640px){.lbl{margin-bottom:12px}.num{font-size:46px;margin-top:6px}.two2 .opt{min-height:52px}h1{font-size:26px}.opts{gap:8px;margin-top:14px}.opt{min-height:48px;padding-block:6px}.lvl{font-size:76px}}
+@media(max-height:800px){.pic{width:min(100%,37dvh);min-width:210px;margin-inline:auto;margin-bottom:8px}.ball{max-width:52px}.num{font-size:40px}.lbl{margin-bottom:6px}}
