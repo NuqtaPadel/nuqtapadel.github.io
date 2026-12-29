@@ -78,10 +78,9 @@ function sections(v){var secs=[],cur=null;
     if(!cur||(isH&&cur.hasH)||el.classList.contains('sact')){cur={els:[],hasH:false};secs.push(cur);}if(isH)cur.hasH=true;cur.els.push(el);});
   return secs;}
 function layout(v,tab){
-  if(tab==='org'&&!A().orgPage)orgTrim(v);
   if(innerWidth<760)return;
   var secs=sections(v);if(secs.length<2)return;
-  var n=innerWidth>=1000?3:2;if(tab==='board'||(tab==='play'&&!$('.rnd',v)))n=2;n=Math.min(n,secs.length);
+  var n=innerWidth>=1000?3:2;if(tab==='board'||tab==='ppl'||(tab==='play'&&!$('.rnd',v)))n=2;n=Math.min(n,secs.length);
   // اللعب: يمين التقدم والترتيب، ثم الجولة الحالية، ثم الباقي والأزرار
   var live=tab==='play'&&$('.sact,.srank',v);
   if(live){var has=function(s,q){return s.els.some(function(e){return e.matches(q);});};
@@ -94,13 +93,6 @@ function layout(v,tab){
     var w=mk('div','sec');s.els.forEach(function(e){w.append(e);});cols[c2].append(w);acc+=hs[i];});
   v.append(grid);
   var saved=colScroll[pageKey()];UX.fit();if(saved)cols.forEach(function(c,i){if(saved[i])c.scrollTop=saved[i];});}
-// المنظّم: الإعدادات والنسخة الاحتياطية انتقلت لزر ⚙ فوق
-function orgTrim(v){var kill=false;[].slice.call(v.children).forEach(function(el){if(el.classList.contains('sh')){var t=el.textContent.trim();kill=t.indexOf('الإعدادات')===0||t.indexOf('نسخة احتياطية')===0;}if(kill)el.remove();});
-  // الجوال: «قبل | بعد» بتبويب صغير
-  if(innerWidth>=760)return;var secs=sections(v);if(secs.length<2)return;
-  var sub=mk('div','subt all');sub.dataset.pg='org';
-  secs.forEach(function(s,i){var t=$('span',s.els[0]),lbl=t?t.textContent.split(' · ')[0]:'قسم '+(i+1);var g='o'+i;s.els.forEach(function(e){e.dataset.g=g;});var b=mk('button',null,lbl.replace('البطولة','').trim()||lbl);b.type='button';b.dataset.g=g;b.onclick=function(){UX.setSub('org',g);};sub.append(b);});
-  v.prepend(sub);var keep=UX.SUB.org;UX.setSub('org',keep&&$('[data-g="'+keep+'"]',sub)?keep:'o0');}
 
 /* ---------- إخفاء الأرقام (من ⚙): الجوالات والفلوس، مو النتائج ---------- */
 function hideNums(v){if(!UX.HIDE)return;var a=A();if(a.tab!=='org')return;
@@ -119,7 +111,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){$$(
 /* ---------- بعد كل رسم ---------- */
 X.after=function(tab){var v=document.getElementById('v-'+tab);if(!v)return;
   syncSeg(v);if(tab==='play'){courts(v);names(v);}layout(v,tab);hideNums(v);
-  var b=$('#tabs [data-t=org]'),n=A().newReqs,bd=b&&$('.badge',b);if(b){if(n>0){if(!bd){bd=mk('span','badge');b.append(bd);}bd.textContent=n;}else if(bd)bd.remove();A().pushBadge(n);}
+  var b=$('#tabs [data-t=ppl]'),n=A().newReqs,bd=b&&$('.badge',b);if(b){if(n>0){if(!bd){bd=mk('span','badge');b.append(bd);}bd.textContent=n;}else if(bd)bd.remove();A().pushBadge(n);}
   UX.fitLater();if(window.MOTION)MOTION.after(tab);};
 addEventListener('resize',function(){var w=innerWidth>=760;if(w!==wideNow){wideNow=w;A().render();}});
 
@@ -163,7 +155,7 @@ var I={pal:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="
 function setSheet(){var a=A(),ph=innerWidth<760;
   var row=function(k,ic,c,t,v){return '<button class="si" type="button" data-sx="'+k+'"><span class="sgi'+(c?' '+c:'')+'">'+I[ic]+'</span><span class="sgt">'+t+'</span>'+(v?'<span class="sgv">'+v+'</span>':'')+'<span class="sgc">‹</span></button>';};
   a.openSheet('<h4>الإعدادات</h4><div class="setv">'+
-    (a.GUEST?'':a.PARTNER?'<div class="sgh">نقطة</div><div class="sgl">'+row('roster','pp','c2','اللاعبين')+row('ptme','id','','أنت شريك','الخروج')+'</div>':'<div class="sgh">نقطة</div><div class="sgl">'+row('ident','id','','الهوية')+row('roster','pp','c2','اللاعبين')+row('groups','gr','','الجماعات')+(a.fmtName?row('fmt','play','c3','طريقة اللعب الحبي',a.fmtName):'')+row('tpl','msg','c2','الرسائل الجاهزة')+'</div>')+
+    (a.GUEST?'':a.PARTNER?'<div class="sgh">نقطة</div><div class="sgl">'+row('ptme','id','','أنت شريك','الخروج')+'</div>':'<div class="sgh">نقطة</div><div class="sgl">'+row('ident','id','','الهوية')+(a.fmtName?row('fmt','play','c3','طريقة اللعب الحبي',a.fmtName):'')+'</div>')+
     (a.GUEST&&!a.JOINED?'':'<div class="sgh">البيانات</div><div class="sgl">'+(a.GUEST?(a.JOINED?row('ptjoin','id','','معي كود شريك')+row('syleave','pp','c3','الخروج من البطولة المشتركة'):''):(a.SYNC&&!a.PARTNER?row('ptn','id','','الشريك والصلاحيات',a.PTN?'شغّال':'')+row('acct','gr','c2','ربط أجهزتي',a.ACCT?'مربوط':'جوال، تابلت، ماك')+row('syjoin','pp','c2','الانضمام بكود','تسجيل نتايج من جوالك'):'')+row('hide','eye','','إخفاء الجوالات والمبالغ',UX.HIDE?'مخفية':'ظاهرة')+row('demo','play','c3',a.DEMO?'الخروج من وضع التجربة':'وضع التجربة',a.DEMO?'شغّال':'بيانات وهمية'))+(a.db||a.GUEST||a.PARTNER?'':row('backup','dl','c4','تنزيل نسخة احتياطية')+'<label class="si"><span class="sgi c4">'+I.ul+'</span><span class="sgt">استرجاع نسخة</span><span class="sgc">‹</span><input type="file" id="restore" accept="application/json,.json"></label>')+'</div>')+
     '<div class="sgh">المظهر</div><div class="sgl"><button class="si" type="button" data-sx="theme" aria-expanded="false"><span class="sgi">'+I.pal+'</span><span class="sgt">الألوان والوضع الليلي</span><span class="sgc thch">⌄</span></button><div class="frm" id="thpick" hidden></div></div>'+
     (a.db||a.GUEST||a.PARTNER?'':'<p class="m">البيانات محفوظة على هذا الجهاز بس. خذ نسخة كل فترة، وقبل ما تغيّر الجوال.</p>')+
@@ -175,14 +167,14 @@ sheet.addEventListener('click',function(e){var b=e.target.closest('[data-sx]');i
   if(k==='theme'){var tp=$('#thpick');tp.hidden=!tp.hidden;b.setAttribute('aria-expanded',String(!tp.hidden));$('.thch',b).textContent=tp.hidden?'⌄':'⌃';if(!tp.hidden)setTimeout(function(){tp.scrollIntoView({block:'nearest',behavior:'smooth'})},30);return;}
   if(k==='hide'){UX.toggleHide();$('.sgv',b).textContent=UX.HIDE?'مخفية':'ظاهرة';return;}
   if(k==='fmt'){a.fmtSheet();return;}
-  if(k==='ident')a.identSheet();else if(k==='roster')a.rosterSheet();else if(k==='groups')a.groupSheet();
-  else if(k==='tpl'){closeSheet();a.go('org','tpl');}else if(k==='demo')a.setDemo(!a.DEMO);else if(k==='syjoin')a.joinSheet();else if(k==='acct')a.acSheet();else if(k==='syleave')a.syLeave();else if(k==='ptn')a.ptSheet();else if(k==='ptme')a.ptMySheet();else if(k==='ptjoin')a.ptJoinSheet();else if(k==='backup'){a.backup();}});
+  if(k==='ident')a.identSheet();
+  else if(k==='demo')a.setDemo(!a.DEMO);else if(k==='syjoin')a.joinSheet();else if(k==='acct')a.acSheet();else if(k==='syleave')a.syLeave();else if(k==='ptn')a.ptSheet();else if(k==='ptme')a.ptMySheet();else if(k==='ptjoin')a.ptJoinSheet();else if(k==='backup'){a.backup();}});
 
 /* ---------- اختصارات الكيبورد ---------- */
-['play','board','hist','org'].forEach(function(t,i){UX.keys['Digit'+(i+1)]=function(){var b=$('#tabs [data-t='+t+']');if(b)b.click();};});
-UX.keys.KeyN=function(){var v=$('.page:not([hidden])'),b=v&&($('.chip.nadd',v)||$('#addtile',v)||$('#rgaddtile',v));if(b)b.click();else A().go('org','reg');};
+['org','play','ppl','hist'].forEach(function(t,i){UX.keys['Digit'+(i+1)]=function(){var b=$('#tabs [data-t='+t+']');if(b)b.click();};});
+UX.keys.KeyN=function(){var v=$('.page:not([hidden])'),b=v&&($('.chip.nadd',v)||$('#addtile',v)||$('#rgaddtile',v)||$('#ppladd',v));if(b)b.click();else A().go('org','reg');};
 addEventListener('keydown',function(e){if(e.key==='Escape'&&bg.classList.contains('on')){e.preventDefault();closeSheet();}});
-$$('#tabs [data-t]').forEach(function(b,i){var s=$('span',b);b.title=(s?s.textContent:'')+(i<4?' (اختصار '+(i+1)+')':'');});
+$$('#tabs [data-t]').forEach(function(b){var s=$('span',b),i=['org','play','ppl','hist'].indexOf(b.dataset.t);b.title=(s?s.textContent:'')+(i>=0&&!A().GUEST?' (اختصار '+(i+1)+')':'');});
 
 /* ---------- التشغيل ---------- */
 var g=UX.themeGet();UX.themeApply(g.t,g.m);document.body.classList.toggle('hideamt',UX.HIDE);

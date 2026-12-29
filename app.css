@@ -336,7 +336,7 @@ body.hideamt input[inputmode=tel]{-webkit-text-security:disc;filter:blur(4px)}
 /* الهيدر فوق ظل .subt (الظل يغطي منطقة الشريط العلوي بالآيفون) */
 .hdr{position:relative;z-index:7}
 /* ربط جوالين */
-html.guest .tabs [data-t=hist],html.guest .tabs [data-t=org],html.guest #subbtn,html.guest #editp,html.guest .sact,html.guest [data-save],html.guest [data-focus],html.guest #demoBtn,html.guest #gsel{display:none!important}
+html.guest .tabs [data-t=hist],html.guest .tabs [data-t=org],html.guest .tabs [data-t=ppl],html:not(.guest) .tabs [data-t=board],html.guest #subbtn,html.guest #editp,html.guest .sact,html.guest [data-save],html.guest [data-focus],html.guest #demoBtn,html.guest #gsel{display:none!important}
 html.viewer .sc{pointer-events:none}html.viewer .tmr{display:none!important}
 .sydot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--sub);margin-inline-end:8px;vertical-align:middle}
 .sydot.on{background:var(--inc)}.sydot.off{background:var(--orange)}
@@ -432,4 +432,22 @@ body:not(.tabtop):has(#demoBtn.arm) .undo{top:calc(68px + env(safe-area-inset-to
 .lva{align-items:baseline}.lva b{text-align:end;font-weight:400}.lva .gr{flex:0 0 88px}.lvb{color:var(--acc)}
 .lqs{margin-bottom:0}.lqn{text-align:start;min-height:48px}.lqn b,.lqn .sm{display:block}
 /* الشريك: أزرار المالك ما تطلع له */
-html.partner #gsel,html.partner [data-rm],html.partner [data-del],html.partner [data-ted],html.partner [data-trs],html.partner #lvstop,html.partner #lvon{display:none!important}#ptbar{margin:2px 4px 12px}
+html:not(.guest):not([data-tab=play]) #gsel,html.partner #gsel,html.partner [data-rm],html.partner [data-del],html.partner [data-ted],html.partner [data-trs],html.partner #lvstop,html.partner #lvon{display:none!important}#ptbar{margin:2px 4px 12px}
+
+/* أربع تبويبات: المنظّم · اللعب · اللاعبين · السجل */
+.vseg{margin-bottom:4px}
+.fl{display:flex;gap:8px;overflow-x:auto;margin:12px -16px 4px;padding:2px 16px;scrollbar-width:none}.fl::-webkit-scrollbar{display:none}
+.fl button{flex:none;min-height:38px;padding:0 14px;border-radius:99px;background:var(--card);font-size:14px;color:var(--ink);white-space:nowrap}
+.fl button[aria-pressed=true]{background:var(--acc);color:var(--on-acc);font-weight:700}
+.srch{display:block;width:100%;min-height:44px;margin:0 0 10px;padding:0 14px;border:0;border-radius:12px;background:var(--fill);color:var(--ink);font:inherit;font-size:16px;outline:none;-webkit-appearance:none;appearance:none}
+.srch:focus-visible{box-shadow:0 0 0 2px var(--acc)}
+.lvl{flex:none;min-width:36px;height:36px;padding:0 4px;border-radius:10px;background:var(--acc-soft);color:var(--acc);display:grid;place-items:center;font-weight:700;font-size:15px}.lvl.no{background:var(--fill);color:var(--sub)}
+.pl>button.gr{display:flex;align-items:center;gap:12px;text-align:start;min-width:0;min-height:44px;font:inherit;color:inherit}
+.pl>button.gr>.gr{display:block;min-width:0}.pl b{font-size:17px;overflow-wrap:anywhere}.pl>button.gr .sm{display:block}
+.pl .plok{color:var(--inc);white-space:nowrap}.pl .paid,.pl .wab{min-height:38px;flex:none}.wab.nop{background:var(--fill);color:var(--sub)}
+.pladd{margin-bottom:10px}
+.qa{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin:14px 0 10px}.qa .btn{margin:0;padding-inline:4px;font-size:15px}
+.pfn{display:flex;gap:8px}.pfn input{flex:1;min-width:0;border:0;background:var(--fill);border-radius:8px;padding:0 10px;font-size:17px;min-height:38px;color:inherit}
+.htop{padding-bottom:16px}.htop>button{display:block;width:100%;text-align:start;font:inherit;color:inherit}.htop .two{margin-top:12px}.htop .btn,.hact .btn{margin:0}.hact{margin:14px 0}
+.pthumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.pthumbs button{background:var(--card);border-radius:14px;padding:8px 8px 12px;font:inherit;color:inherit;text-align:center}.pthumbs b{display:block;margin-top:8px;font-size:14px}
+.ptimg{display:grid;place-items:center;aspect-ratio:9/16;border-radius:9px;overflow:hidden;background:var(--fill)}.ptimg img{width:100%;height:100%;object-fit:contain}
