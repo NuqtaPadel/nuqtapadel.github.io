@@ -18,11 +18,14 @@ function grab(name) {
 
 const NAMES = ['total', 'act', 'gcd', 'defaultRounds', 'fmtOf', 'subOf', 'subPts', 'isT', 'standings', 'prizeN', 'decOf', 'tieKey',
   'tourSort', 'openTie', 'h2h', 'tkey', 'teamStandings', 'roundDone', 'genFixed', 'restCounts', 'mexNext',
-  'nm', 'sName', 'cntW', 'W_PT', 'mexLeft', 'plRounds', 'pmIds', 'pmText', 'TPL0', 'rankFor', 'pn', 'playedR', 'rankRuns', 'bigJumps', 'winRuns'];
+  'nm', 'sName', 'cntW', 'W_PT', 'mexLeft', 'plRounds', 'pmIds', 'pmText', 'TPL0', 'rankFor', 'pn', 'playedR', 'rankRuns', 'bigJumps', 'winRuns', 'tpls', 'regCap', 'fillTpl'];
 
 // sched.js سكربت متصفح يصدّر بـ module لو وُجد
 const sandbox = { module: { exports: {} } };
 vm.runInNewContext(read('sched.js'), sandbox);
 export const sched = sandbox.module.exports;
+// ctx: اللي تقراه الدوال من التطبيق (الإعلان، الجماعة، اللاعبين). الاختبار يبدّله
+export const ctx = { mexRound: sched.mexRound, roster: [], sDay: () => 0, fmtDate: () => '24 ديسمبر', PP: {}, group: {} };
+Object.assign(ctx, { grp: () => ctx.group, ident: () => ({}), lvUrl: () => '', ppDate: v => v ? { wd: 'السبت', day: 2, month: 'يناير' } : null });
 export const app = vm.runInNewContext(
-  `${NAMES.map(grab).join('\n')}\n;({${NAMES.join(',')}})`, { mexRound: sched.mexRound, roster: [], sDay: () => 0, fmtDate: () => '24 ديسمبر' });
+  `${NAMES.map(grab).join('\n')}\n;({${NAMES.join(',')}})`, ctx);
