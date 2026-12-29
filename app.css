@@ -220,7 +220,7 @@ a.rw{color:var(--tint);text-decoration:none;font-weight:700}
 .ppl{font-size:13px;color:var(--sub);margin-bottom:8px}
 .ppdate{position:relative;display:flex;align-items:center;justify-content:space-between;min-height:44px;border-radius:12px;background:var(--fill);padding:0 14px;margin-bottom:8px;font-weight:700;color:var(--tint)}.ppdate::after{content:'📅'}.ppdate input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .ppg .pchips{margin-bottom:6px}
-.ppmore{margin-top:12px}.ppmore summary{font-size:15px;color:var(--tint);font-weight:700;padding:8px 4px;cursor:pointer}
+.ppmore{margin-top:12px}#lvct{margin:4px 0 12px}#lvct .stat .td{display:block;margin-top:4px}.ppmore summary{font-size:15px;color:var(--tint);font-weight:700;padding:8px 4px;cursor:pointer}
 .attf{display:flex;gap:6px;margin-top:8px}.attf input{flex:1;height:44px;border-radius:12px;border:0;background:var(--fill);padding:0 12px;font-size:16px}.attf button{padding:0 14px;border-radius:12px;background:var(--btn);color:var(--on-btn);font-weight:700}
 
 /* =====================================================================

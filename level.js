@@ -35,8 +35,10 @@ var speak=function(){var h=document.documentElement;h.lang=en?'en':'ar';h.dir=en
 lang.addEventListener('click',function(){var n=app.querySelector('input[name=n]'),v=n?n.value:'',y=scrollY;en=!en;try{localStorage.setItem(LK,en?'en':'ar')}catch(e){}speak();was=null;draw();n=app.querySelector('input[name=n]');if(n)n.value=v;scrollTo(0,y)});
 speak();if(mq.addEventListener)mq.addEventListener('change',paint);
 sun.addEventListener('click',function(){var d=!isDark();pick=d===mq.matches?'':d?'dark':'light';try{pick?sessionStorage.setItem(MK,pick):sessionStorage.removeItem(MK)}catch(e){}paint()});
+/* عداد الرابط (LVQ.visit): فتح، كمّل المبدئي، أرسل. بدون اسم */
+var seen=function(){LVQ.visit(BOX,['o'].concat(have(NQ)?['f']:[],S.sent?['s']:[]))};
 var save=function(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-var go=function(i,at,first){wide=false;S.i=i;S.at=at||'q';lock=false;save();draw();if(!first){scrollTo(0,0);var h=app.querySelector('h1');if(h)h.focus({preventScroll:true})}};
+var go=function(i,at,first){wide=false;S.i=i;S.at=at||'q';lock=false;save();draw();if(first||S.at==='r')seen();if(!first){scrollTo(0,0);var h=app.querySelector('h1');if(h)h.focus({preventScroll:true})}};
 var noTour=function(){return S.a[CAT]&&S.a[CAT][0]===0};
 /* مرحلة السؤال: من أي رقم تبدأ، وكم فيها. سؤال «وين وصلت» ينحذف للي ما لعب بطولة */
 var stage=function(i){return i<NQ?{f:0,n:NQ,p:i+1}:{f:NQ,n:N-NQ-(noTour()?1:0),p:i-NQ+1-(noTour()&&i>STG?1:0)}};
@@ -84,7 +86,7 @@ function post(){if(!S.rid||S.rn!==S.name){S.rid=LVQ.hex16();S.rn=S.name;save()}
   var ab=new AbortController(),t=setTimeout(function(){ab.abort()},12000),s0=sig(),U=LVQ.base()+BOX,rq=function(u,o){o=o||{};o.signal=ab.signal;o.cache='no-store';return fetch(u,o).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})};
   return rq(U+'?mask.fieldPaths=s&mask.fieldPaths=k').then(function(d){if(d.fields.s.stringValue==='off')throw new Error('off');var id='r'+LVQ.hex16();
     return LVQ.seal(d.fields.k.stringValue,id,{name:S.name,a:code(),t:Date.now(),i:S.rid}).then(function(x){var f={};f[id]={stringValue:x};return rq(U+'?updateMask.fieldPaths=g.'+id+'&mask.fieldPaths=s&currentDocument.exists=true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{g:{mapValue:{fields:f}}}})})})})
-    .then(function(){S.sent=s0;save();ping();return''},function(e){return/^(off|400|403|404|413|429)$/.test(e.message)?'off':'net'}).then(function(y){clearTimeout(t);return y})}
+    .then(function(){S.sent=s0;save();ping();seen();return''},function(e){return/^(off|400|403|404|413|429)$/.test(e.message)?'off':'net'}).then(function(y){clearTimeout(t);return y})}
 /* ينبّه مرسل الإشعارات إن فيه طلب جديد: بدون أي بيانات، وفشله ما يأثر على الإرسال */
 function ping(){var u=LVQ.pushUrl();if(u)try{fetch(u,{method:'POST',mode:'no-cors',keepalive:true,body:'{"a":"ping"}'}).catch(function(){})}catch(e){}}
 function copy(t){var old=function(){var x=document.createElement('textarea'),r=false;x.value=t;x.setAttribute('readonly','');document.body.appendChild(x);x.select();x.setSelectionRange(0,t.length);try{r=document.execCommand('copy')}catch(e){}x.remove();return r};

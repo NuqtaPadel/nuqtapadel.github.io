@@ -115,5 +115,19 @@ const pushUrl=()=>{let o='',t='';try{o=localStorage.getItem('padel-push-url')||'
 const pushBox=x=>new Promise((ok,no)=>{const q=indexedDB.open('padel-push',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onerror=()=>no(q.error);
  q.onsuccess=()=>{const d=q.result,t=d.transaction('kv',x===undefined?'readonly':'readwrite'),s=t.objectStore('kv'),r=x===undefined?s.get('box'):x?s.put(x,'box'):s.delete('box');t.oncomplete=()=>{d.close();ok(x===undefined?r.result:undefined)};t.onerror=()=>{d.close();no(t.error)}}});
 const hex16=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');
-return{base,pushUrl,pushBox,hex16,boxNew,seal,open,Q1,Q,P,G,ALL,LV,TX,ok,okA,pack,score1,calc,level,kind,rows,encode,decode,cleanName,message,at}})();
+/* عداد الرابط: o فتح، f كمّل المبدئي، s أرسل بياناته. كل جوال ينحسب مرة لكل خطوة، وما ينكتب عنه إلا الخطوة واليوم.
+   الخانات في صندوق لحالها (كود الطلبات وأوله صفر)، فما تملأ صندوق الطلبات. t = المجموع القديم اللي يضغطه تطبيق المنظّم */
+const CT='ofs',ctBox=c=>'0'+String(c).slice(1);
+function ctSum(g){const days={},add=(d,i,n)=>{(days[d]=days[d]||[0,0,0])[i]+=n};let t=null;try{t=JSON.parse(g.t)}catch(_){}
+ for(const[d,v]of Object.entries(t||{}))if(/^\d{6}$/.test(d)&&Array.isArray(v))v.slice(0,3).forEach((n,i)=>Number.isInteger(n)&&n>0&&add(d,i,n));
+ for(const k of Object.keys(g)){const m=/^([ofs])(\d{6})[0-9a-f]{8}$/.exec(k);if(m)add(m[2],CT.indexOf(m[1]),1)}
+ return{all:Object.values(days).reduce((a,v)=>a.map((n,i)=>n+v[i]),[0,0,0]),days}}
+const ctDay=()=>{const d=new Date();return String(d.getFullYear()*10000+d.getMonth()*100+100+d.getDate()).slice(2)};
+let ctM=null;const ctOn={};
+/* يفشل بصمت، وما يوقف الصفحة ولا الإرسال. الخانة نفسها تنعاد لو فشل. 403 يا إن الخانة انكتبت قبل، يا إن الصندوق ما انخلق بعد، فنتأكد بقراءة */
+function visit(c,steps){try{if(!ctM)ctM=JSON.parse(localStorage.getItem('nuqta-level-ct')||'null')}catch(_){}if(!ctM||ctM.b!==c)ctM={b:c};
+ const m=ctM,keep=()=>{try{localStorage.setItem('nuqta-level-ct',JSON.stringify(m))}catch(_){}};
+ for(const i of steps){let x=m[i];if(!x||!/^[ofs]\d{6}[0-9a-f]{8}$/.test(x.k))x=m[i]={k:i+ctDay()+hex16().slice(8)};const on=c+x.k;if(x.d||ctOn[on])continue;ctOn[on]=1;keep();
+  fetch(base()+ctBox(c)+'?updateMask.fieldPaths=g.'+x.k+'&mask.fieldPaths=s&currentDocument.exists=true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{g:{mapValue:{fields:{[x.k]:{stringValue:''}}}}}})}).then(r=>r.ok||r.status===403&&fetch(base()+ctBox(c)+'?mask.fieldPaths=g.'+x.k).then(y=>y.ok?y.json():{}).then(d=>!!((((d.fields||{}).g||{}).mapValue||{}).fields||{})[x.k])).then(y=>{if(y){x.d=1;keep()}}).catch(()=>{}).then(()=>{delete ctOn[on]})}}
+return{ctBox,ctSum,ctDay,visit,base,pushUrl,pushBox,hex16,boxNew,seal,open,Q1,Q,P,G,ALL,LV,TX,ok,okA,pack,score1,calc,level,kind,rows,encode,decode,cleanName,message,at}})();
 if(typeof module!=='undefined'&&module.exports)module.exports=LVQ;

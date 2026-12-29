@@ -464,12 +464,12 @@ function pplRows(){const T=isTourG(grp()),S=pplStats(),L=T?regOf().list:[],cap=r
   return (F.length>1?`<div class="fl noswipe" role="group" aria-label="تصفية اللاعبين">${F.map(([k,l])=>`<button data-plf="${k}" aria-pressed="${pplF===k}"><bdi>${l}</bdi></button>`).join('')}</div>`:'')+
     `<div class="grp">${A.map(row).join('')||`<div class="pend">${roster.length?'ما فيه لاعب بهذا الاسم أو التصفية.':'ما فيه لاعبين بعد. أضف أول لاعب من فوق.'}</div>`}</div>`}
 const LVO=['D-','D','D+','C-','C','C+','B-','B','B+','A-','A','A+'];
-function rPpl(){const T=isTourG(grp()),H=pplHome(),home=grp()===H,G=PARTNER?[]:groups,n=lqList().length;
+function rPpl(){ctTick();const T=isTourG(grp()),H=pplHome(),home=grp()===H,G=PARTNER?[]:groups,n=lqList().length;
   $('#v-ppl').innerHTML=(G.length>1?`<div class="fl noswipe" role="group" aria-label="الجماعة">${G.slice().sort((a,b)=>isTourG(b)-isTourG(a)).map(g=>`<button data-plg="${esc(g.id)}" aria-pressed="${g.id===gid}">${esc(g.name)}</button>`).join('')}</div>`:'')+
   (home&&n?`<div class="sh"><span>طلبات جديدة (${n})</span></div>${lqHTML()}`:'')+
   `<div class="sh"><span>اللاعبين (${roster.length})</span><button id="ppladd">+ لاعب جديد</button></div>${addOpen?'<form class="addf pladd" id="addf"><input id="newn" placeholder="اسم اللاعب" maxlength="30" aria-label="اسم اللاعب" enterkeyhint="done"><button>أضف</button></form>':''}
   ${roster.length>7?`<input class="srch" id="pplq" type="search" placeholder="بحث بالاسم" aria-label="بحث بالاسم" value="${esc(pplQ)}" enterkeyhint="search" autocomplete="off">`:''}<div id="ppll">${pplRows()}</div>
-  ${home?`<details class="ppmore" id="lvmore" ${lvMore?'open':''}><summary>رابط أسئلة المستوى</summary><div class="grp">${lvBox()?'':`<button class="rw orow" id="lvon"><span class="gr">شغّل استقبال الطلبات<div class="sm">اللاعب يضغط «أرسل»، ويطلع لك طلبه هنا بدون نسخ ولصق</div></span><span class="chev">‹</span></button>`}<button class="rw orow" id="lvlink"><span class="gr">انسخ رابط الأسئلة</span></button><button class="rw orow" id="lvpaste"><span class="gr">الصق رسالة لاعب<div class="sm">يطلع مستواه وتنحفظ إجاباته في ملفه</div></span><span class="chev">‹</span></button>${PUSH.row()}${lvBox()?`<button class="rw orow" id="lvstop"><span class="gr">وقّف الاستقبال أو غيّر الرابط</span><span class="chev">‹</span></button>`:''}</div></details>`:''}`}
+  ${home?`<details class="ppmore" id="lvmore" ${lvMore?'open':''}><summary>رابط أسئلة المستوى${CTS&&CTS.all[0]?` · فتحوه ${CTS.all[0].toLocaleString('en-US')}`:''}</summary>${ctHTML()}<div class="grp">${lvBox()?'':`<button class="rw orow" id="lvon"><span class="gr">شغّل استقبال الطلبات<div class="sm">اللاعب يضغط «أرسل»، ويطلع لك طلبه هنا بدون نسخ ولصق</div></span><span class="chev">‹</span></button>`}<button class="rw orow" id="lvlink"><span class="gr">انسخ رابط الأسئلة</span></button><button class="rw orow" id="lvpaste"><span class="gr">الصق رسالة لاعب<div class="sm">يطلع مستواه وتنحفظ إجاباته في ملفه</div></span><span class="chev">‹</span></button>${PUSH.row()}${lvBox()?`<button class="rw orow" id="lvstop"><span class="gr">وقّف الاستقبال أو غيّر الرابط</span><span class="chev">‹</span></button>`:''}</div></details>`:''}`}
 document.addEventListener('toggle',e=>{if(e.target.id==='lvmore')lvMore=e.target.open},true);
 document.addEventListener('input',e=>{if(e.target.id!=='pplq')return;pplQ=e.target.value;$('#ppll').innerHTML=pplRows()});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
@@ -1492,6 +1492,18 @@ async function lqTick(){if(GUEST||DEMO||lqBusy||document.visibilityState!=='visi
     if(del.length)await lqWrite(x,{},del.map(i=>'g.'+i))}catch(e){}
   lqBusy=false}
 if(!GUEST&&!DEMO){setInterval(lqTick,15000);setTimeout(lqTick,1500);document.addEventListener('visibilitychange',lqTick);addEventListener('online',lqTick)}
+/* عداد رابط المستوى: صندوق لحاله (LVQ.ctBox) يسويه التطبيق أول مرة، وسره من نفس مفتاح الطلبات. CTS = {c, all, days} أو null لين يوصل.
+   الخانات إذا كثرت تنضغط في t دفعة دفعة: نجمع خانات بأسمائها ونمسحها هي بس، فاللي يدخل وقتها ما يضيع. n مقروء مع الخانات نفسها، فلو جهاز ثاني ضغط قبلنا يرفضها السيرفر */
+const CTMAX=50;let CTS=DEMO?{c:'',all:[64,41,12],days:{[LVQ.ctDay()]:[9,6,2]}}:null,ctAt=0,ctBusy=false;
+async function ctTick(){if(GUEST||DEMO||ctBusy||document.visibilityState!=='visible')return;const x=lvBox();if(!x)return;if(CTS&&CTS.c!==x.c){CTS=null;ctAt=0}if(Date.now()-ctAt<6e4)return;ctBusy=true;ctAt=Date.now();
+  const c=LVQ.ctBox(x.c),w={c,key:x.key+'.c'},was=JSON.stringify(CTS);
+  try{let d;const get='?mask.fieldPaths=g&mask.fieldPaths=n';try{d=await lqNet(c+get)}catch(e){if(e.st!==404)throw e;const f={s:fsStr(''),g:fsMap({}),n:fsStr('0'),h:fsStr(await sha(await lqSec(w.key,0))),k:fsStr('-')};d=await lqNet(c+'?'+Object.keys(f).map(k=>'updateMask.fieldPaths='+k).join('&')+'&currentDocument.exists=false',f)}
+    let g=fsDecode(d).g;CTS={c:x.c,...LVQ.ctSum(g)};if(JSON.stringify(CTS)!==was&&tab==='ppl')safeRender();
+    for(let i=0;i<20;i++){const K=Object.keys(g).filter(k=>/^[ofs]\d{6}[0-9a-f]{8}$/.test(k));if(K.length<=CTMAX)break;const k=K.slice(0,CTMAX),n=+d.fields.n.stringValue,t=LVQ.ctSum({t:g.t,...Object.fromEntries(k.map(q=>[q,'']))}).days;
+      await lqNet(c+'?'+['g.t',...k.map(q=>'g.'+q),'x','n','h'].map(p=>'updateMask.fieldPaths='+p).join('&')+'&mask.fieldPaths=n',{g:fsMap({t:JSON.stringify(t)}),x:fsStr(await lqSec(w.key,n)),n:fsStr(String(n+1)),h:fsStr(await sha(await lqSec(w.key,n+1)))});d=await lqNet(c+get);g=fsDecode(d).g}}catch(e){}
+  ctBusy=false}
+function ctHTML(){if(!lvBox())return'';const t=CTS&&CTS.days[LVQ.ctDay()]||[0,0,0];return`<div id="lvct"><div class="stats">${['فتحوا الرابط','كمّلوا الأسئلة','أرسلوا بياناتهم'].map((l,i)=>`<div class="stat"><b>${CTS?CTS.all[i].toLocaleString('en-US'):'–'}</b><span>${l}</span><span class="td">اليوم ${CTS?t[i]:'–'}</span></div>`).join('')}</div><p class="foot">العدد تقريبي وبدون أسماء. الجوال الواحد ينحسب مرة.</p></div>`}
+if(!GUEST&&!DEMO){setTimeout(ctTick,2000);setInterval(()=>{if(tab==='ppl')ctTick()},2e4)}
 /* إشعارات الجوال لطلبات اللاعبين. المرسل سكربت صغير في حساب Google (docs/push-sender.gs): يعرف إن فيه طلب جديد بس، وما يقدر يقرا الاسم.
    sw.js على جوال المنظّم هو اللي يجيب الطلب ويفك تشفيره، ومفتاح الصندوق محفوظ له في IndexedDB (padel-push).
    لو PUSH_URL فاضي في levelq.js، الميزة كلها مخفية */
