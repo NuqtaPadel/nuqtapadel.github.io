@@ -687,13 +687,14 @@ const dzHas=(s,k)=>k==='duo'?bestDuos(s).length>0:k==='jump'?bigJumps(s).length>
 /* «بكرة نلعب»: ويوم البطولة نفسه تصير «اليوم نلعب» */
 const daysTo=v=>Math.round((dayT(v)-dayT(ymdOf(new Date())))/864e5);
 /* ستوري المقاعد: كم باقي ينحسب من التسجيل، وتعديلك باليد يبقى لين يتغير التسجيل أو العدد أو التاريخ */
-const SEAT_MAX=60;
 function seatsSync(){const P=PP||(PP=ppLoad()),cap=regCap(),n=((grp().reg&&grp().reg.list)||[]).length,k=[P.date,cap,n].join('|');if(P.leftK!==k){P.leftK=k;P.left=String(Math.max(0,cap-n));ppSave()}}
-const seatsN=P=>Math.max(0,parseInt(P.left)||0);
+const seatsN=P=>Math.max(0,Math.min(regCap(),parseInt(P.left)||0));
 const seatsTxt=n=>n===1?'مقعد واحد':n===2?'مقعدين':n<=10?n+' مقاعد':n+' مقعد';
 /* على الملعب بالمتر من نص الشبكة: [x,y,دايرة؟]. صفر = أربع كور، وبدون عدد = كورتين ودايرتين، وبعدد = كورتين بس والدواير صف فوق العنوان */
 const seatsSpots=n=>[[-2.5,-3],[2.5,3],[2.5,-3],[-2.5,3]].slice(0,n?2:4).map(([x,y],i)=>[x,y,n==null&&i>1]);
-/* صف واحد من اليمين، دايرة لكل مقعد، ويصغر إذا زاد العدد عن 12. فوق 20 يكفي الرقم */
+/* «من 16» بعد الباقي. ما تنكتب إذا ما أحد سجّل، لأن الباقي هو العدد كله */
+const seatsOf=(n,cap)=>n<cap?' من '+cap:'';
+/* صف واحد من اليمين لكل مقاعد البطولة: كورة للمحجوز ثم دايرة للباقي، ويصغر إذا زاد العدد عن 12. فوق 20 يكفي الرقم */
 const seatsRow=(n,w)=>{const p=Math.min(78,w/n);return n>20?[]:Array.from({length:n},(_,i)=>[p*(i+1/3),p/3])};
 /* حبيبات خفيفة للأرضية والكورة، ثابتة بكل رسمة. بدون filter لأن كانفس سفاري ما يدعمه */
 function seatsGrain(rgb,amt,cell){const M=seatsGrain.m=seatsGrain.m||{},id=rgb+'';if(M[id])return M[id];const k=256,c=document.createElement('canvas');c.width=c.height=k;const g=c.getContext('2d'),d=g.createImageData(k,k);let q=9;for(let i=0;i<k*k;i++){q=q*48271%2147483647;const v=q/2147483647;d.data.set([...rgb,v*v*amt*255],i*4)}g.putImageData(d,0,0);const o=document.createElement('canvas');o.width=o.height=k*cell;const h=o.getContext('2d');h.imageSmoothingQuality='high';h.drawImage(c,0,0,k*cell,k*cell);return M[id]=o}
@@ -769,9 +770,9 @@ async function drawPost(type,fmt,o={}){
     T(I.name||'نقطة',xr-74,y+15,{z:44,w:700,max:460,min:28});if(I.handle)T(I.handle,68,y+10,{z:27,al:'left',dir:'ltr',max:330,min:16})};
   /* ---- ستوري المقاعد: «باقي مقاعد» بعدد أو بدون، و«اكتمل العدد» إذا صفر. الكتابة بين 270 و1540 عشان أزرار إنستقرام ما تغطيها ---- */
   if(type==='seats'){const n=seatsN(P),full=!n,xr=W-68,w0=W-136,d=ppDate(P.date),day=d?`${d.wd} ${d.day} ${d.month}`:'',at=P.tstart?P.tstart+' مساءً':'',ven=(P.venue||'').trim(),J=a=>a.filter(Boolean).join(' · ');
-    seatsArt(g,W,H,full?0:P.leftOn?n:null);if(!full&&P.leftOn)seatsRow(n,w0).forEach(([dx,q])=>seatsRing(g,xr-dx,1117,q,q*.23));
+    seatsArt(g,W,H,full?0:P.leftOn?n:null);const cap=regCap(),of=!full&&P.leftOn?seatsOf(n,cap):'';if(!full&&P.leftOn)seatsRow(cap,w0).forEach(([dx,q],i)=>i<cap-n?seatsBall(g,xr-dx,1117,q*1.1,-25+i*47):seatsRing(g,xr-dx,1117,q,q*.23));
     brandTop(309);
-    const a=full?'اكتمل':'باقي',b=full?'العدد':P.leftOn?seatsTxt(n):'مقاعد',z=fit(a+' '+b,w0,158,90,700);T(a,xr,1319,{z,w:700});T(b,xr-g.measureText(a+' ').width,1319,{z,w:700,col:LIME});
+    const a=full?'اكتمل':'باقي',b=full?'العدد':P.leftOn?seatsTxt(n):'مقاعد',z=fit(a+' '+b+of,w0,158,90,700);T(a,xr,1319,{z,w:700});const x1=xr-g.measureText(a+' ').width;T(b,x1,1319,{z,w:700,col:LIME});if(of)T(of.trim(),x1-g.measureText(b+' ').width,1319,{z,w:700});
     T(full?'بطولة '+day:J([day,at,ven.split('،')[0]]),xr,1464,{z:42,w:700,max:w0,min:26});const l2=full?J([at,ven]):'التسجيل برسالة خاصة على حسابنا';if(l2)T(l2,xr,1530,{z:36,col:sa(.88),max:w0,min:24});
     return await done()}
   /* ---- ستوري قبل البطولة بيوم: الوقت والمكان من «إعلان بطولة» ---- */
@@ -1098,8 +1099,8 @@ function ppCtl(){const el=$('#ppctl');if(!el)return;const t=orgPage,P=PP||(PP=pp
   let h=t==='seats'||t==='tmrw'?'':fmtSeg;
   if(t==='announce')h+=`<div class="grp ppbox">${when}${chips('عدد اللاعبين','players',pl)}${chips('المستوى','level',[['C','C'],['C+','C+'],['B','B'],['مفتوح','مفتوح']])}${chips('الرسوم','fee',[['50 ريال','50'],['75 ريال','75'],['100 ريال','100']])}${chips('جائزة الأول','prize',[['100 ريال','100'],['150 ريال','150'],['200 ريال','200'],['300 ريال','300']])}${chips('الثاني','prize2',[['مشاركة مجانية في بطولة جاية','مشاركة مجانية'],['','بدون']])}${chips('النظام','fmt',[['أمريكانو','أمريكانو'],['مكسيكانو','مكسيكانو']])}</div>
     <details class="ppmore"><summary>تعديل النصوص (اختياري)</summary><div class="grp">${fl('title','العنوان')}${fl('venue','المكان')}${fl('time','الوقت')}${fl('prize','جائزة الأول')}</div></details>`;
-  else if(t==='seats'){const n=seatsN(P),L=((grp().reg&&grp().reg.list)||[]).length;h+=`<div class="grp" style="margin-top:14px"><div class="rw"><span class="gr">إظهار العدد<div class="sm">${n?P.leftOn?`مكتوب على الصورة: باقي ${seatsTxt(n)}`:'الصورة تقول «باقي مقاعد» بس':'الباقي صفر، فالصورة تقول «اكتمل العدد»'}</div></span><button class="sw" role="switch" id="ppleft" aria-checked="${!!P.leftOn}" aria-label="إظهار العدد" ${n?'':'disabled'}></button></div>
-    <div class="rw"><span class="gr">المقاعد الباقية<div class="sm">${L?`${Math.min(L,regCap())} من ${regCap()} مسجلين`:'صفر يعني «اكتمل العدد»'}</div></span><div class="stp"><b>${n}</b><div class="pill"><button data-ppn="-1" aria-label="أقل" ${n<=0?'disabled':''}>−</button><button data-ppn="1" aria-label="أكثر" ${n>=SEAT_MAX?'disabled':''}>+</button></div></div></div></div><div class="grp ppbox" style="margin-top:14px">${when}</div>`}
+  else if(t==='seats'){const n=seatsN(P),L=((grp().reg&&grp().reg.list)||[]).length;h+=`<div class="grp ppbox" style="margin-top:14px">${chips('عدد البطولة الأصلي','players',pl)}</div><div class="grp" style="margin-top:14px"><div class="rw"><span class="gr">إظهار العدد<div class="sm">${n?P.leftOn?`مكتوب على الصورة: باقي ${seatsTxt(n)}${seatsOf(n,regCap())}`:'الصورة تقول «باقي مقاعد» بس':'الباقي صفر، فالصورة تقول «اكتمل العدد»'}</div></span><button class="sw" role="switch" id="ppleft" aria-checked="${!!P.leftOn}" aria-label="إظهار العدد" ${n?'':'disabled'}></button></div>
+    <div class="rw"><span class="gr">المقاعد الباقية<div class="sm">${L?`${Math.min(L,regCap())} من ${regCap()} مسجلين`:'صفر يعني «اكتمل العدد»'}</div></span><div class="stp"><b>${n}</b><div class="pill"><button data-ppn="-1" aria-label="أقل" ${n<=0?'disabled':''}>−</button><button data-ppn="1" aria-label="أكثر" ${n>=regCap()?'disabled':''}>+</button></div></div></div></div><div class="grp ppbox" style="margin-top:14px">${when}</div>`}
   else if(t==='tmrw'){const n=daysTo(P.date),y=new Date(dayT(P.date)-864e5);h+=`<p class="foot" style="text-align:center">${n===0?'البطولة اليوم، فالصورة تقول «اليوم نلعب».':n===1?'البطولة بكرة، وقتها الحين.':`وقتها يوم ${esc(fmtDate(y.getTime(),{weekday:'long',day:'numeric',month:'long'}).replace('،',''))}، قبل البطولة بيوم.`}</p><div class="grp ppbox" style="margin-top:14px">${when}</div>`}
   else{const pc=(lab,a,k,none)=>`<div class="ppl" style="margin:14px 4px 8px">${lab}</div><div class="pchips">${none?`<button data-dzo="" data-k="${k}" aria-pressed="${!MD[k][t]}">${none}</button>`:''}${a.map(([v,l],i)=>`<button data-dzo="${esc(v)}" data-k="${k}" aria-pressed="${MD[k][t]?MD[k][t]===v:!none&&!i}">${l}</button>`).join('')}</div>`;
     const team=(x,i)=>esc(x.m[i].map(id=>pn(s,x.ri,id)).join(' و')),sc=x=>`<bdi dir="ltr">${esc(Math.max(...x.sc))} – ${esc(Math.min(...x.sc))}</bdi>`;
@@ -1270,8 +1271,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.phz){const O=ppOv;if(!O||!O.pic)return;const B=phBox(O.t,O.f,O.cur),m={x:B.w/2,y:B.y+B.h/2},z=+d.phz;if(z)phMove(m,m,z>0?1.2:1/1.2);else{const a=phAdj(O.pic,O.t,O.f,O.cur);O.pic.adj[O.f]=a.k<.99?phCov(O.pic,O.t,B):phFull(O.pic,O.t,O.f,B);phMove(m,m,1)}phDone();return}
   if(d.ppadd){ppAddSheet(d.ppadd);return}
   if(d.ppdel!=null){const P=PP||(PP=ppLoad()),k=ppAddK;if(P.cx&&P.cx[k])P.cx[k]=P.cx[k].filter(v=>v!==d.ppdel);ppSave();ppAddSheet(k);ppCtl();return}
-  if(d.ppc){PP=PP||ppLoad();const k=d.ppc;PP[k]=k==='tdur'?+d.v:d.v;if(k==='tstart'||k==='tdur')PP.time=ppTime(PP.tstart||'6:00',+PP.tdur||90);ppSave();ppCtl();ppRedraw();return}
-  if(d.ppn){PP=PP||ppLoad();PP.left=String(Math.max(0,Math.min(SEAT_MAX,seatsN(PP)+ +d.ppn)));ppSave();ppCtl();ppRedraw();return}
+  if(d.ppc){PP=PP||ppLoad();const k=d.ppc;PP[k]=k==='tdur'?+d.v:d.v;if(k==='tstart'||k==='tdur')PP.time=ppTime(PP.tstart||'6:00',+PP.tdur||90);if(k==='players'&&orgPage==='seats')seatsSync();ppSave();ppCtl();ppRedraw();return}
+  if(d.ppn){PP=PP||ppLoad();PP.left=String(Math.max(0,Math.min(regCap(),seatsN(PP)+ +d.ppn)));ppSave();ppCtl();ppRedraw();return}
   if(b.id==='ppleft'){PP=PP||ppLoad();PP.leftOn=!PP.leftOn;ppSave();ppCtl();ppRedraw();return}
   if(d.ppf){ppF=d.ppf;if(AFTER.includes(orgPage))galF=ppF;ppCtl();ppDraw();return}
   if(d.ppp){ppPid=d.ppp;ppCtl();ppDraw();return}
@@ -1291,7 +1292,7 @@ document.addEventListener('change',async e=>{if(e.target.id!=='ppphoto')return;c
   if(t==='all'){render();if(ids.length===1)phSheet(ids[0]);return}
   mdSet(s,mdKey(t,pid,sl),ids[0]);if(t==='ba'&&ids[1]&&!phOf('ba',s,pid,1-sl))mdSet(s,'ba:'+(1-sl),ids[1]);if(ppPid===pid){ppCtl();ppDraw()}});
 document.addEventListener('submit',e=>{const f=e.target;if(f.id!=='ppaddf')return;e.preventDefault();const k=ppAddK,v=ppAddVal(k,$('#ppaddv').value);if(!v){toast(k==='tstart'?'اكتب الوقت مثل 7:30':k==='players'?'اكتب رقم من 4 إلى 60':'اكتب قيمة');return}
-  const P=PP||(PP=ppLoad());P.cx=P.cx||{};const L=P.cx[k]=P.cx[k]||[];if(!L.includes(v))L.push(v);P[k]=v;if(k==='tstart')P.time=ppTime(v,+P.tdur||90);ppSave();closeSheet();ppCtl();ppRedraw();toast('انضاف «'+v+'»')});
+  const P=PP||(PP=ppLoad());P.cx=P.cx||{};const L=P.cx[k]=P.cx[k]||[];if(!L.includes(v))L.push(v);P[k]=v;if(k==='tstart')P.time=ppTime(v,+P.tdur||90);if(k==='players'&&orgPage==='seats')seatsSync();ppSave();closeSheet();ppCtl();ppRedraw();toast('انضاف «'+v+'»')});
 document.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='identf')return;e.preventDefault();const g=grp(),v=k=>f[k].value.trim();
   g.brand=Object.assign({},g.brand||{},{name:v('name'),tag:v('tag'),handle:v('handle'),wa:v('wa'),pay:v('pay'),line:''});f.querySelectorAll('input').forEach(i=>i.blur());await saveGroups();closeSheet();render();toast('انحفظت الهوية')});
 
