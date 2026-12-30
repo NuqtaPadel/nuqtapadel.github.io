@@ -18,8 +18,10 @@ test('صندوق العد غير صندوق الطلبات، ويبدا بصفر
 
 test('الجمع: المجمّع القديم + الجديد، والخربان ينترك', () => {
   const L = make(), g = { t: '{"261228":[10,6,2],"bad":[1,1,1],"261227":["x",-1,3]}', o261229aaaaaaaa: '', o261229bbbbbbbb: '', f261229aaaaaaaa: '', s261228cccccccc: '', zz: '', o26aaaaaaaa: '' };
-  assert.deepEqual(plain(L.ctSum(g)), { all: [12, 7, 6], days: { 261228: [10, 6, 3], 261227: [0, 0, 3], 261229: [2, 1, 0] } });
-  assert.deepEqual(plain(L.ctSum({ t: '<x>' })), { all: [0, 0, 0], days: {} });
+  const Z = { all2: [0, 0, 0, 0, 0, 0, 0, 0], days2: {} };
+  assert.deepEqual(plain(L.ctSum(g)), { all: [12, 7, 6], days: { 261228: [10, 6, 3], 261227: [0, 0, 3], 261229: [2, 1, 0] }, ...Z });
+  assert.deepEqual(plain(L.ctSum({ t: '<x>' })), { all: [0, 0, 0], days: {}, ...Z });
+  const n = plain(L.ctSum({ t2: '{"261230":[4,3,2,1,0,0,5,0]}', a261230aaaaaaaa: '', w261230aaaaaaaa: '', h261230bbbbbbbb: '', q261230bbbbbbbb: '' })); assert.deepEqual(n.all2, [5, 3, 2, 1, 1, 1, 5, 0]); assert.deepEqual(n.all, [0, 0, 0]);
   assert.deepEqual(plain(L.ctSum({ t: 'null' }).all), [0, 0, 0]);
 });
 
