@@ -102,9 +102,12 @@ async function seal(pub,id,r){const k=await crypto.subtle.generateKey(E,true,['d
  const key=await boxKey(k.privateKey,await crypto.subtle.importKey('raw',ub(pub),E,false,[]),eph);
  return'v1.'+b64(eph)+'.'+b64(iv)+'.'+b64(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:te.encode(id)},key,te.encode(JSON.stringify({n:cleanName(r.name),a:typeof r.a==='string'?r.a:r.a.join(''),t:r.t,i:r.i}))))}
 /* يرجع {id,dev,name,a,t} (dev = نفس الجهاز ونفس الاسم) أو null لأي شي خربان أو مو من صفحتنا */
-async function open(key,id,txt){try{if(typeof txt!=='string'||txt.length>1500)return null;const[v,e,iv,c]=txt.split('.');if(v!=='v1')return null;const eph=ub(e);
+async function dec(key,id,txt){if(typeof txt!=='string'||txt.length>1500)throw 0;const[v,e,iv,c]=txt.split('.');if(v!=='v1')throw 0;const eph=ub(e);
  const k=await boxKey(await crypto.subtle.importKey('pkcs8',ub(key),E,false,['deriveBits']),await crypto.subtle.importKey('raw',eph,E,false,[]),eph);
- const o=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(iv),additionalData:new TextEncoder().encode(id)},k,ub(c)))),a=/^\d{11}$/.test(o.a)?[...o.a].map(Number):typeof o.a==='string'?o.a:null,name=cleanName(o.n);
+ return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(iv),additionalData:new TextEncoder().encode(id)},k,ub(c))))}
+/* خانة خربانة؟ (ما تنفك بمفتاحنا أصلًا). اللي ينفك وأجوبته ما نعرفها، أو رمزه من نسخة أحدث، مو خربان: يمكن لاعب من صفحة أجدد من التطبيق، فما ينمسح */
+const junk=async(key,id,txt)=>{if(typeof txt==='string'&&txt.length<=1500&&/^v([2-9]|\d\d)\./.test(txt))return false;try{await dec(key,id,txt);return false}catch(_){return true}};
+async function open(key,id,txt){try{const o=await dec(key,id,txt),a=/^\d{11}$/.test(o.a)?[...o.a].map(Number):typeof o.a==='string'?o.a:null,name=cleanName(o.n);
  return ok(a)&&name&&Number.isFinite(o.t)?{id,dev:/^[0-9a-f]{16}$/.test(o.i)?o.i:id,name,a,t:o.t}:null}catch(_){return null}}
 /* مشروع Firebase لطلبات اللاعبين بس، منفصل عن البطولات: لو أحد أغرقه ما تتأثر النتايج المباشرة ولا ربط الأجهزة. قواعده في docs/requests-firestore.rules */
 const base=fb=>{let o=fb||'';try{o=o||localStorage.getItem('padel-fb-base')||''}catch(_){}return o?o.replace(/t\/$/,'q/'):'https://firestore.googleapis.com/v1/projects/nuqta-requests/databases/(default)/documents/q/'};
@@ -129,5 +132,5 @@ function visit(c,steps){try{if(!ctM)ctM=JSON.parse(localStorage.getItem('nuqta-l
  const m=ctM,keep=()=>{try{localStorage.setItem('nuqta-level-ct',JSON.stringify(m))}catch(_){}};
  for(const i of steps){let x=m[i];if(!x||!/^[ofs]\d{6}[0-9a-f]{8}$/.test(x.k))x=m[i]={k:i+ctDay()+hex16().slice(8)};const on=c+x.k;if(x.d||ctOn[on])continue;ctOn[on]=1;keep();
   fetch(base()+ctBox(c)+'?updateMask.fieldPaths=g.'+x.k+'&mask.fieldPaths=s&currentDocument.exists=true',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{g:{mapValue:{fields:{[x.k]:{stringValue:''}}}}}})}).then(r=>r.ok||r.status===403&&fetch(base()+ctBox(c)+'?mask.fieldPaths=g.'+x.k).then(y=>y.ok?y.json():{}).then(d=>!!((((d.fields||{}).g||{}).mapValue||{}).fields||{})[x.k])).then(y=>{if(y){x.d=1;keep()}}).catch(()=>{}).then(()=>{delete ctOn[on]})}}
-return{ctBox,ctSum,ctDay,visit,base,pushUrl,pushBox,hex16,boxNew,seal,open,Q1,Q,P,G,ALL,LV,TX,ok,okA,pack,score1,calc,level,kind,rows,encode,decode,cleanName,message,at}})();
+return{ctBox,ctSum,ctDay,visit,base,pushUrl,pushBox,hex16,boxNew,seal,open,junk,Q1,Q,P,G,ALL,LV,TX,ok,okA,pack,score1,calc,level,kind,rows,encode,decode,cleanName,message,at}})();
 if(typeof module!=='undefined'&&module.exports)module.exports=LVQ;

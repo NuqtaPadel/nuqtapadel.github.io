@@ -466,7 +466,7 @@ function pplRows(){const T=isTourG(grp()),S=pplStats(),L=T?regOf().list:[],cap=r
 const LVO=['D-','D','D+','C-','C','C+','B-','B','B+','A-','A','A+'];
 function rPpl(){ctTick();const T=isTourG(grp()),H=pplHome(),home=grp()===H,G=PARTNER?[]:groups,n=lqList().length;
   $('#v-ppl').innerHTML=(G.length>1?`<div class="fl noswipe" role="group" aria-label="الجماعة">${G.slice().sort((a,b)=>isTourG(b)-isTourG(a)).map(g=>`<button data-plg="${esc(g.id)}" aria-pressed="${g.id===gid}">${esc(g.name)}</button>`).join('')}</div>`:'')+
-  (home&&n?`<div class="sh"><span>طلبات جديدة (${n})</span></div>${lqHTML()}`:'')+
+  (home&&n?`<div class="sh"><span>طلبات جديدة (${n})</span></div>${lqHTML()}`:'')+(home?lqWarn():'')+
   `<div class="sh"><span>اللاعبين (${roster.length})</span><button id="ppladd">+ لاعب جديد</button></div>${addOpen?'<form class="addf pladd" id="addf"><input id="newn" placeholder="اسم اللاعب" maxlength="30" aria-label="اسم اللاعب" enterkeyhint="done"><button>أضف</button></form>':''}
   ${roster.length>7?`<input class="srch" id="pplq" type="search" placeholder="بحث بالاسم" aria-label="بحث بالاسم" value="${esc(pplQ)}" enterkeyhint="search" autocomplete="off">`:''}<div id="ppll">${pplRows()}</div>
   ${home?`<details class="ppmore" id="lvmore" ${lvMore?'open':''}><summary>رابط أسئلة المستوى${CTS&&CTS.all[0]?` · فتحوه ${CTS.all[0].toLocaleString('en-US')}`:''}</summary>${ctHTML()}<div class="grp">${lvBox()?'':`<button class="rw orow" id="lvon"><span class="gr">شغّل استقبال الطلبات<div class="sm">اللاعب يضغط «أرسل»، ويطلع لك طلبه هنا بدون نسخ ولصق</div></span><span class="chev">‹</span></button>`}<button class="rw orow" id="lvlink"><span class="gr">انسخ رابط الأسئلة</span></button><button class="rw orow" id="lvpaste"><span class="gr">الصق رسالة لاعب<div class="sm">يطلع مستواه وتنحفظ إجاباته في ملفه</div></span><span class="chev">‹</span></button>${PUSH.row()}${lvBox()?`<button class="rw orow" id="lvstop"><span class="gr">وقّف الاستقبال أو غيّر الرابط</span><span class="chev">‹</span></button>`:''}</div></details>`:''}`}
@@ -1465,7 +1465,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
    الطلب يبقى في الصندوق لين يتسجل أو ينحذف (g.lvd يتذكره)، وينمسح من النت بعد نص دقيقة عشان «تراجع» يرجعه. */
 const LQMAX=40; // أكثر من كذا ما تنعرض، ويطلع تنبيه بالرابط الجديد
 let lqMem=new Map(),LQ=DEMO?[{id:'r1',name:'سلمان',a:'3030108281816037200010',t:1},{id:'r2',name:'أبو ذر',a:'4040209292928049201020',t:2}]:[],lqBusy=false,lqNew=null;
-const lvHome=()=>tourG()||grp(),lvBox=()=>{const g=groups.length&&lvHome();return DEMO?{c:''}:g&&g.lvb&&g.lvb.c?g.lvb:null};
+let lqJunk=0,lqSafe='';const lvHome=()=>tourG()||grp(),lvBox=()=>{const g=groups.length&&lvHome();return DEMO?{c:''}:g&&g.lvb&&g.lvb.c?g.lvb:null};
 const lvUrl=()=>{const x=lvBox();return LVURL+(x&&x.c?'?b='+x.c:'')};
 const lqKey=r=>r.id+'.'+r.t,lqGone=g=>new Set(((g&&g.lvd)||[]).map(x=>x.k)),lqList=()=>{const s=lqGone(groups.length&&lvHome());return LQ.filter(r=>!s.has(lqKey(r)))};
 function lqDone(r){const g=lvHome();g.lvd=((g.lvd)||[]).concat({k:r.rq,at:Date.now()}).slice(-200)}
@@ -1479,17 +1479,22 @@ async function lvBoxNew(){const g=lvHome(),k=await LVQ.boxNew(),f={s:fsStr(''),g
 async function lqWrite(x,f,paths,again){const n=+((await lqNet(x.c+'?mask.fieldPaths=n')).fields.n.stringValue);
   try{await lqNet(x.c+'?'+[...paths,'x','n','h'].map(p=>'updateMask.fieldPaths='+p).join('&')+'&mask.fieldPaths=n',{...f,x:fsStr(await lqSec(x.key,n)),n:fsStr(String(n+1)),h:fsStr(await sha(await lqSec(x.key,n+1)))})}catch(e){if(e.st===403&&!again)return lqWrite(x,f,paths,1);throw e}}
 /* الإيقاف: علامة off في الصندوق (صفحة اللاعب تقراها قبل الإرسال) ومسح كل الطلبات. ما يدخل في «تراجع» لأن الصندوق القديم ما يرجع */
-async function lvBoxOff(){const x=lvBox();if(!x)return;await lqWrite(x,{s:fsStr('off'),g:fsMap({})},['s','g']);delete lvHome().lvb;LQ=[];lqNew=null;lqMem.clear();if(window.APPUX)APPUX.toasted('',true);await saveGroups()}
+async function lvBoxOff(){const x=lvBox();if(!x)return;await lqWrite(x,{s:fsStr('off'),g:fsMap({})},['s','g']);delete lvHome().lvb;LQ=[];lqNew=null;lqJunk=0;lqMem.clear();if(window.APPUX)APPUX.toasted('',true);await saveGroups()}
 function lvStopSheet(){const n=lqList().length;openSheet(`<h4>وقّف الاستقبال</h4><p>الرابط الحالي يوقف، ${n?`و${n===1?'الطلب اللي ما سجلته ينمسح':n===2?'الطلبين اللي ما سجلتهم ينمسحون':'الطلبات اللي ما سجلتها ('+n+') تنمسح'}`:'واللي يفتحه تطلع له الرسالة ينسخها'}. اللاعبين المسجلين ما يتغير عليهم شي.</p>
   <div style="display:grid;gap:10px;margin-top:14px"><button class="btn pri" id="lqnew">سوِّ رابط جديد</button><button class="btn dng" id="lqoff">وقّف بدون رابط جديد</button><button class="btn sec" data-close="1">إلغاء</button></div>`)}
+/* الصندوق مفتوح لأي أحد يكتب فيه، فممكن ينملي خرابيط. قبل ما نمسح أي خانة نتأكد إن مفتاحنا يقفل ويفتح في هالمتصفح، عشان ما ينمسح طلب حقيقي بالغلط */
+async function lqKeyOK(x){if(lqSafe===x.c)return true;try{const pub=(await lqNet(x.c+'?mask.fieldPaths=k')).fields.k.stringValue,t='t';if(await LVQ.junk(x.key,t,await LVQ.seal(pub,t,{name:'t',a:'',t:1,i:''})))return false;lqSafe=x.c;return true}catch(e){return false}}
+const lqWarn=()=>lqJunk?`<div class="note" id="lqjunk" style="margin:0 0 10px">وصلت صندوق الطلبات خانات خربانة (${lqJunk}) والتطبيق ينظفها. ${PARTNER?'إذا تكررت، بلّغ المالك.':'إذا تكررت، سوِّ رابط جديد من «رابط أسئلة المستوى».'}</div>`:'';
 async function lqTick(){if(GUEST||DEMO||lqBusy||document.visibilityState!=='visible'||!groups.length)return;const g=lvHome(),x=lvBox();if(!x)return;lqBusy=true;
-  try{const F=Object.entries(fsDecode(await lqNet(x.c+'?mask.fieldPaths=g')).g).filter(([f,v])=>/^r[0-9a-f]{16}$/.test(f)&&v),M=new Map();for(const[f,v]of F){const k=f+v;M.set(k,lqMem.has(k)?lqMem.get(k):await LVQ.open(x.key,f,v))}
+  try{const G=Object.entries(fsDecode(await lqNet(x.c+'?mask.fieldPaths=g')).g),M=new Map(),J=[];for(const[f,v]of G){if(!/^r[0-9a-f]{16}$/.test(f)||!v){J.push(f);continue}const k=f+v;let r=lqMem.get(k);if(r===undefined){r=await LVQ.open(x.key,f,v);if(!r)r=await LVQ.junk(x.key,f,v)?false:null}M.set(k,r);if(r===false)J.push(f)}
     if((lvBox()||{}).c!==x.c){lqBusy=false;return} // تغيّر الرابط وإحنا نقرا القديم
     lqMem=M;const A=[...M.values()].filter(Boolean).sort((a,b)=>a.t-b.t),last=new Map(A.map(r=>[r.dev,r.id])),N=A.filter(r=>last.get(r.dev)===r.id);
-    const old=new Set(((lvHome()||{}).lvd||[]).filter(d=>Date.now()-d.at>3e4).map(d=>d.k)),del=A.filter(r=>last.get(r.dev)!==r.id||old.has(lqKey(r))).map(r=>r.id).slice(0,100);
+    const old=new Set(((lvHome()||{}).lvd||[]).filter(d=>Date.now()-d.at>3e4).map(d=>d.k)),del=A.filter(r=>last.get(r.dev)!==r.id||old.has(lqKey(r))).map(r=>r.id).slice(0,75);
     const was=JSON.stringify(lqList()),seen=lqNew;LQ=N.filter(r=>!del.includes(r.id));const L=lqList();lqNew=new Set(L.map(lqKey));
     if(JSON.stringify(L)!==was)safeRender();const nw=L.filter(r=>!seen||!seen.has(lqKey(r)));if(nw.length&&(!seen||L.length<=LQMAX))toast(nw.length===1?`طلب تسجيل جديد: ${nw[0].name}`:`عندك ${nw.length} طلبات تسجيل جديدة`);
-    if(del.length)await lqWrite(x,{},del.map(i=>'g.'+i))}catch(e){}
+    const P=del.map(i=>'g.'+i);let more=false;if(J.length){if(!lqJunk){lqJunk=J.length;safeRender();toast('وصلت طلبات خربانة، والتطبيق ينظفها')}else if(J.length>lqJunk){lqJunk=J.length;safeRender()}
+      if(await lqKeyOK(x)){let n=P.join('').length+P.length*23;for(const f of J){const p=encodeURIComponent('g.'+bq(f));if((n+=p.length+23)>3400){more=true;break}P.push(p)}}} // حد لطول الرابط، والباقي في جولة بعدها على طول
+    if(P.length)await lqWrite(x,{},P);if(more)setTimeout(lqTick,1000)}catch(e){}
   lqBusy=false}
 if(!GUEST&&!DEMO){setInterval(lqTick,15000);setTimeout(lqTick,1500);document.addEventListener('visibilitychange',lqTick);addEventListener('online',lqTick)}
 /* عداد رابط المستوى: صندوق لحاله (LVQ.ctBox) يسويه التطبيق أول مرة، وسره من نفس مفتاح الطلبات. CTS = {c, all, days} أو null لين يوصل.
@@ -2023,8 +2028,8 @@ const inTxt=(s,ri,m,v)=>{const w=v[0]>v[1]?0:1,T=t=>esc(t.map(id=>pn(s,ri,id)).j
 function inStrip(s,ri,mi){if(GUEST||!VW||VW.sid!==s.id)return '';const k=ri+'_'+mi,c=drafts[k]||s.scores[k];if(c&&c[0]!=null&&c[1]!=null)return '';
   const m=s.schedule[ri].m[mi],L=[0,1].map(t=>['k'+k+'_'+t,INB['k'+k+'_'+t],t]).filter(x=>x[1]);if(!L.length)return '';
   const row=(f,who,v)=>`<div class="insub"><span><i>${who}</i><b>${inTxt(s,ri,m,v)}</b></span><button class="ok" data-inok="${f}">اعتمد</button><button data-inno="${f}">رفض</button></div>`;
-  if(L.length===2&&L[0][1].v[0]===L[1][1].v[0])return row(L[0][0],'الفريقين أرسلوا نفس النتيجة',L[0][1].v);
-  return (L.length===2?'<p class="indif">كل فريق أرسل نتيجة مختلفة، اعتمد الصحيحة</p>':'')+L.map(([f,e,t])=>row(f,'من فريق '+esc(m[t].map(id=>pn(s,ri,id)).join(' و')),e.v)).join('')}
+  if(L.length===2&&L[0][1].v[0]===L[1][1].v[0])return row(L[0][0],'وصلت نفس النتيجة باسم الفريقين. تأكد منهم قبل ما تعتمد',L[0][1].v);
+  return (L.length===2?'<p class="indif">وصلت نتيجتين مختلفة باسم الفريقين، اعتمد الصحيحة</p>':'')+L.map(([f,e,t])=>row(f,'باسم فريق '+esc(m[t].map(id=>pn(s,ri,id)).join(' و')),e.v)).join('')}
 if(!GUEST){setInterval(inTick,4000);document.addEventListener('click',e=>{const b=e.target.closest('[data-inok],[data-inno]');if(!b||!VW)return;const s=active(),f=b.dataset.inok||b.dataset.inno,x=INB[f];if(!s||!x||VW.sid!==s.id)return;
   const k=f.slice(1,-2),o=f.slice(0,-1)+(1-f.slice(-1)),y=INB[o],ok=!!b.dataset.inok,hd=VW.hd=VW.hd||{},rj=VW.rj=VW.rj||{};
   const both=ok||(y&&y.v[0]===x.v[0]);hd[f]=x.t;if(!ok)rj[f]=x.t;if(y&&both){hd[o]=y.t;if(!ok)rj[o]=y.t;delete INB[o]}delete INB[f];if(ok)drafts[k]=x.v.slice();vwSave();render();toast(ok?'انحطت النتيجة':'انرفضت النتيجة')})}
@@ -2154,7 +2159,7 @@ const fv=x=>x&&x.stringValue!=null?x.stringValue:'',fm=x=>(x&&x.mapValue&&x.mapV
 async function acTick(){if(!AC||!SYB())return;if(acNet.busy){acNet.again=true;return}acNet.busy=true;let ch=false;
   try{
     const K=AC.k,L=acScan();
-    if(AC.pair){if(AC.pair.e<Date.now()){await acPatch('p/'+AC.pair.c,{},['k','e']).catch(()=>{});AC.pair=null}else{const pd=await acGet('p/'+AC.pair.c).catch(()=>1);if(pd!==1&&!fv(((pd||{}).fields||{}).k)){AC.pair=null;toast('انربط جهاز جديد ✓');if($('#sheet .sycode'))acSheet()}}}
+    if(AC.pair){if(AC.pair.e<Date.now()){if(await pairBlank(AC.pair.c))AC.pair=null}else{const pd=await acGet('p/'+AC.pair.c).catch(()=>1);if(pd!==1&&!fv(((pd||{}).fields||{}).k)){AC.pair=null;toast('انربط جهاز جديد ✓');if($('#sheet .sycode'))acSheet()}}}
     const doc=await acGet('a/'+K),f=(doc&&doc.fields)||{},R={};
     let mv=false;try{mv=!!JSON.parse(fv(f.pp)||'{}').moved}catch(_){}
     if(mv){AC=null;acSave();acNet.busy=acNet.again=false;const o=$('#acoff');if(o&&$('#sheetbg').classList.contains('on'))closeSheet();toast('تغيّر مفتاح المزامنة. اربط هذا الجهاز من جديد');return}
@@ -2202,7 +2207,9 @@ const b64=u=>btoa(String.fromCharCode(...u)),ub64=t=>Uint8Array.from(atob(t),c=>
 async function pairKey(sec,salt){const m=await crypto.subtle.importKey('raw',new TextEncoder().encode(sec),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:300000},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function pairSeal(k,sec){const h=crypto.getRandomValues(new Uint8Array(28)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv:h.slice(16)},await pairKey(sec,h.slice(0,16)),new TextEncoder().encode(k));return 'v2.'+b64(h)+'.'+b64(new Uint8Array(ct))}
 async function pairOpen(t,sec){const [v,h0,c0]=String(t).split('.');if(v!=='v2')throw new Error('old');const h=ub64(h0);return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:h.slice(16)},await pairKey(sec,h.slice(0,16)),ub64(c0)))}
-async function acPair(){const r=crypto.getRandomValues(new Uint32Array(9)),c=String(1e5+r[0]%9e5),sec=[...r.slice(1)].map(x=>PAIR_AB[x%32]).join(''),e=Date.now()+6e5;try{await acPatch('p/'+c,{k:fsStr(await pairSeal(AC.k,sec)),e:fsStr(e)},['k','e']);AC.pair={c,sec,e};acSave();acSheet()}catch(_){toast('ما فيه نت، جرّب بعدين')}}
+/* الكود المنتهي أو المستبدل ينمسح من السيرفر، لأن الوقت المكتوب فيه ما يمنع اللي عنده الكود. لو ما انمسح (نت) يبقى محفوظ هنا وينعاد */
+const pairBlank=c=>acPatch('p/'+c,{},['k','e']).then(()=>true,()=>false);
+async function acPair(){if(AC.pair&&!await pairBlank(AC.pair.c)){toast('ما فيه نت، جرّب بعدين');return}const r=crypto.getRandomValues(new Uint32Array(9)),c=String(1e5+r[0]%9e5),sec=[...r.slice(1)].map(x=>PAIR_AB[x%32]).join(''),e=Date.now()+6e5;try{await acPatch('p/'+c,{k:fsStr(await pairSeal(AC.k,sec)),e:fsStr(e)},['k','e']);AC.pair={c,sec,e};acSave();acSheet()}catch(_){toast('ما فيه نت، جرّب بعدين')}}
 function acJoinSheet(){openSheet(`<h4>عندي كود ربط</h4><p>من الجهاز الأساسي: ⚙ ← ربط أجهزتي ← ربط جهاز ثاني، واكتب الكود هنا.</p><p class="sm mute">بيانات هذا الجهاز الحالية بتتبدل ببيانات الأساسي (وتنحفظ منها نسخة هنا احتياط).</p><input id="accode" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" dir="ltr" maxlength="24" placeholder="000000-XXXX-XXXX" class="codein" style="font-size:20px;letter-spacing:1px" aria-describedby="cerr"><p class="cerr" id="cerr" role="alert"></p><div class="ract"><button class="btn pri" id="acjoin">اربط</button><button class="btn sec" data-close="1">إغلاق</button></div>`);setTimeout(()=>{const i=$('#accode');i&&i.focus()},80)}
 async function acJoin(){const full=($('#accode').value||'').replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).toUpperCase().replace(/[^A-Z0-9]/g,''),c=full.slice(0,6);if(!/^\d{6}[A-Z0-9]{8}$/.test(full)){codeBad($('#accode'),'الكود 14 خانة: 6 أرقام وبعدها 8 حروف وأرقام');return}
   let d=null;try{d=await acGet('p/'+c)}catch(_){toast('ما فيه نت');return}const f=(d&&d.fields)||{},e=+fv(f.e);let k='';if(fv(f.k)&&e>=Date.now())try{k=await pairOpen(fv(f.k),full.slice(6))}catch(_){}
@@ -2229,7 +2236,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(b.id==='acpair'){acPair();return}if(b.id==='accopy'){if(AC&&AC.pair)copyAny(pairFmt(AC.pair.c+AC.pair.sec),'',b);return}
   if(b.id==='acrot'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='متأكد؟ بتربط أجهزتك الثانية من جديد';return}btnBusy(b,'يغيّر المفتاح…');const ok=await acRotate();if($('#acoff'))acSheet();toast(ok?'تغيّر المفتاح، اربط أجهزتك الثانية من جديد':'ما تغيّر المفتاح، تأكد من النت وجرّب مرة ثانية');return}
   if(b.id==='acnow'){await acTick();acSheet();return}
-  if(b.id==='acoff'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='متأكد؟ البيانات تبقى بس ما تتزامن';return}AC=null;acSave();closeSheet();toast('انفك الربط عن هذا الجهاز')}});
+  if(b.id==='acoff'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='متأكد؟ البيانات تبقى بس ما تتزامن';return}if(AC&&AC.pair)await pairBlank(AC.pair.c);AC=null;acSave();closeSheet();toast('انفك الربط عن هذا الجهاز')}});
 setInterval(()=>{if(AC&&document.visibilityState==='visible')acTick()},10000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&AC)acTick()});addEventListener('online',()=>{if(AC)acTick()});
 
@@ -2317,8 +2324,8 @@ async function ptTick(n){const K=ptK();if(!K||!SYB())return;if(ptNet.busy){ptNet
         const nu=await ptPatch(K,{g:fsMap(F),ix:fsMap(R.ix)},['g','ix'],u),c=ptG();
         if(c&&ptK()===K&&acNet.gen===gen){if(!(ptTm(c.ptn.u)>ptTm(nu)))Object.assign(c.ptn,{b:R.O,p:R.Op,ids:R.I,u:nu});if(!PARTNER)Object.keys(T.ix).filter(id=>!R.ix[id]).forEach(id=>acPatch('a/'+K+'/s/'+encodeURIComponent(id),{d:fsStr(''),t:fsStr(at)},['d','t']).catch(()=>{}));PTL.dr=clone(R.Od);
           allSessions.forEach(s=>{if(R.S[s.id]&&!(ptTm(s._pu)>ptTm(nu))){s._pb=R.S[s.id];s._pu=nu}const a=R.arch.find(x=>x.id===s.id);if(a){ptStrip(s);s._pt=at;s._ph=a.h}});ptStore();ptlSave()}}}
-    if(PTL.pair&&PTL.pair.e<Date.now()){PTL.pair=null;ptlSave()}
-    if(PTL.pair){const pd=await acGet('p/'+PTL.pair.c).catch(()=>1);if(pd!==1&&!fv(((pd||{}).fields||{}).k)){PTL.pair=null;ptlSave();const c=ptG();if(c){c.ptn.on=(c.ptn.on||0)+1;ptStore()}toast('انربط الشريك ✓');if($('#ptshown'))ptSheet()}}
+    if(PTL.pair&&PTL.pair.e<Date.now()){if(await pairBlank(PTL.pair.c)){PTL.pair=null;ptlSave()}}
+    else if(PTL.pair){const pd=await acGet('p/'+PTL.pair.c).catch(()=>1);if(pd!==1&&!fv(((pd||{}).fields||{}).k)){PTL.pair=null;ptlSave();const c=ptG();if(c){c.ptn.on=(c.ptn.on||0)+1;ptStore()}toast('انربط الشريك ✓');if($('#ptshown'))ptSheet()}}
     ptNet.ok=true;ptNet.at=Date.now()}catch(e){if([400,409,412].includes(e.st)&&(n|0)<4)retry=true;else{ptNet.ok=false;if(!e.st&&e.name!=='TypeError')console.warn('pt',e.message)}}
   ptNet.busy=false;if(ch)safeRender();ptPaint();
   if(retry){await new Promise(r=>setTimeout(r,200+Math.random()*500));return ptTick((n|0)+1)}
@@ -2331,7 +2338,7 @@ async function ptWipe(){const w=PTL.wipe;while(w.ids.length){await acPatch('a/'+
 async function ptRevoke(){while(ptNet.busy)await new Promise(r=>setTimeout(r,100));const k=ptK();if(!k)return true;ptNet.busy=true;
   try{const d=await acGet('a/'+k),ids=[...new Set([...Object.keys(fm(((d||{}).fields||{}).ix)),...((ptG()||{ptn:{}}).ptn.ar||[])])],e={mapValue:{fields:{}}};if(PTL.pair)await acPatch('p/'+PTL.pair.c,{},['k','e']);
     await ptPatch(k,{g:e,ix:e,pp:fsStr(JSON.stringify({t:Date.now(),d:'-',moved:1}))},['g','ix','pp']);PTL.wipe={k,ids};ptOff();ptNet.busy=false;ptWipe().catch(()=>{});return true}catch(e){ptNet.busy=false;return false}}
-async function ptCode(){const g=ptG()||tourG();if(!g)return false;if(!g.ptn){g.ptn={k:acKey()};ptStore()}ptNet.ok=null;await ptTick();if(ptNet.ok!==true)return false;
+async function ptCode(){const g=ptG()||tourG();if(!g)return false;if(!g.ptn){g.ptn={k:acKey()};ptStore()}ptNet.ok=null;await ptTick();if(ptNet.ok!==true||PTL.pair&&!await pairBlank(PTL.pair.c))return false;
   const r=crypto.getRandomValues(new Uint32Array(9)),c=String(1e5+r[0]%9e5),sec=[...r.slice(1)].map(x=>PAIR_AB[x%32]).join(''),e=Date.now()+864e5;
   try{await acPatch('p/'+c,{k:fsStr(await pairSeal('P'+g.ptn.k,sec)),e:fsStr(e)},['k','e'])}catch(_){return false}PTL.pair={c,sec,e};ptlSave();return true}
 function ptJoin(k,c){if(AC||(!PARTNER&&ptG())){codeBad($('#accode'),'هذا جهاز المالك نفسه. افتح الكود من جوال الشريك');return}

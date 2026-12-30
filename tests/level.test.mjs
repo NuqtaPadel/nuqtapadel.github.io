@@ -111,3 +111,11 @@ test('كل سؤال له رسمة: ملف موجود، أو رسمة تنرسم 
     if (f) { const s = src(f); assert.ok(s.startsWith('<svg') && !/<script|<image|href="http/.test(s), f); continue; }
     for (const en of [false, true]) for (const m of [undefined, ...Array(Q.o ? Q.o.length : 11).keys()]) { const h = A.html(Q.k, m, en); assert.ok(h.includes('<svg') && !/NaN|undefined| style=/.test(h), Q.k + m); if (en) assert.ok(!/[\u0600-\u06ff]/.test(h), Q.k); } }
 });
+
+test('الخانة الخربانة بس تنحسب خربانة: طلب من نسخة أحدث أو أجوبته غير معروفة ما ينمسح', async () => {
+  const k = await L.boxNew(), other = await L.boxNew(), id = 'r0123456789abcdef', x = await L.seal(k.pub, id, { name: 'لاعب', a: club, t: 5 });
+  assert.equal(await L.junk(k.key, id, x), false);
+  assert.equal(await L.junk(k.key, id, await L.seal(k.pub, id, { name: 'لاعب', a: 'zz99', t: 5 })), false);
+  assert.equal(await L.junk(k.key, id, 'v2.abc.def.ghi'), false);
+  for (const bad of ['', 'junk', 'v1.a.b.c', 'x'.repeat(9999), 'v2.' + 'x'.repeat(9999), null, await L.seal(other.pub, id, { name: 'لاعب', a: club, t: 5 })]) assert.equal(await L.junk(k.key, id, bad), true);
+});
