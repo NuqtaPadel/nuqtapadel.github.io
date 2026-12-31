@@ -460,7 +460,7 @@ function pplRows(){const T=isTourG(grp()),S=pplStats(),L=T?regOf().list:[],cap=r
   const A=roster.filter(p=>(!q||lvKey(p.name).includes(q))&&(pplF==='all'||(pplF==='reg'?L.some(e=>e.id===p.id):pplF==='free'?V.some(v=>v.pid===p.id):'l'+lvOf(p)===pplF))).sort((a,b)=>((S[b.id]||{n:0}).n-(S[a.id]||{n:0}).n)||a.name.localeCompare(b.name,'ar'));
   const row=p=>{const x=S[p.id],l=lvOf(p),i=L.findIndex(e=>e.id===p.id),v=V.find(z=>z.pid===p.id);
     const sub=pplF==='free'&&v?`${v.rank===2?'الثاني':'الثالث'} في ${v.from.name||'بطولة'} · باقي ${cntT(v.left)}`:[x?`${T?cntT(x.n):x.n===1?'جلسة وحدة':x.n===2?'جلستين':x.n+' جلسات'} · أفضل مركز ${x.best}`:T?'ما لعب بطولة بعد':'ما لعب بعد',v?'له مقعد مجاني':''].filter(Boolean).join(' · ');
-    return `<div class="rw pl"><button class="gr" data-prof="${esc(p.id)}"><span class="lvl${l?'':' no'}"><bdi>${l||'؟'}</bdi></span><span class="gr"><b>${esc(p.name)}</b><span class="sm">${esc(sub)}</span></span></button>${T?i<0?`<button class="paid on" data-rgadd="${esc(p.id)}" aria-label="سجّل ${esc(p.name)} في البطولة الجاية">سجّله</button>`:`<span class="sm plok">${i<cap?'مسجل ✓':'انتظار'}</span>`:''}<button class="wab${p.phone?'':' nop'}" data-rgwa="${esc(p.id)}" aria-label="واتساب ${esc(p.name)}">${p.phone?'واتساب':'+ رقم'}</button></div>`};
+    return `<div class="rw pl"><button class="gr" data-prof="${esc(p.id)}"><span class="lvl${l?'':' no'}"><bdi>${l||'؟'}</bdi></span><span class="gr"><b>${esc(p.name)}</b><span class="sm">${esc(sub)}</span></span></button>${T?i<0?`<button class="paid on" data-rgadd="${esc(p.id)}" aria-label="سجّل ${esc(p.name)} في البطولة الجاية">سجّله</button>`:`<button class="paid plok" data-rgdel="${esc(p.id)}" aria-label="شيل ${esc(p.name)} من البطولة الجاية">${i<cap?'مسجل':'انتظار'} ✕</button>`:''}<button class="wab${p.phone?'':' nop'}" data-rgwa="${esc(p.id)}" aria-label="واتساب ${esc(p.name)}">${p.phone?'واتساب':'+ رقم'}</button></div>`};
   return (F.length>1?`<div class="fl noswipe" role="group" aria-label="تصفية اللاعبين">${F.map(([k,l])=>`<button data-plf="${k}" aria-pressed="${pplF===k}"><bdi>${l}</bdi></button>`).join('')}</div>`:'')+
     `<div class="grp">${A.map(row).join('')||`<div class="pend">${roster.length?'ما فيه لاعب بهذا الاسم أو التصفية.':'ما فيه لاعبين بعد. أضف أول لاعب من فوق.'}</div>`}</div>`}
 const LVO=['D-','D','D+','C-','C','C+','B-','B','B+','A-','A','A+'];
@@ -479,7 +479,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(d.pfed!=null){const x=$('#pfedit');x.hidden=!x.hidden;if(!x.hidden)x.querySelector('input').focus()}});
 /* أزرار ملف اللاعب، وتعديل اسمه وحذفه */
 function pfActs(id){const p=roster.find(x=>x.id===id);if(GUEST||!p)return '';const T=isTourG(grp()),on=T&&regOf().list.some(x=>x.id===id),v=T&&freeFor(id);
-  return `<div class="qa" data-pf="${esc(id)}">${T?`<button class="btn ${on?'sec':'pri'}" data-rgadd="${esc(id)}" ${on?'disabled':''}>${on?'مسجل للجاية ✓':'سجّله للجاية'}</button>`:''}<button class="btn sec" data-rgwa="${esc(id)}">${p.phone?'واتساب':'+ رقم'}</button><button class="btn sec" data-pfed="1">تعديل</button></div>
+  return `<div class="qa" data-pf="${esc(id)}">${T?`${on?`<button class="btn dng" data-rgdel="${esc(id)}">شيله من الجاية</button>`:`<button class="btn pri" data-rgadd="${esc(id)}">سجّله للجاية</button>`}`:''}<button class="btn sec" data-rgwa="${esc(id)}">${p.phone?'واتساب':'+ رقم'}</button><button class="btn sec" data-pfed="1">تعديل</button></div>
   <div class="grp" id="pfedit" hidden><div class="rw" data-row="${esc(id)}"><form class="gr pfn" data-renf="${esc(id)}"><input value="${esc(p.name)}" maxlength="30" aria-label="اسم اللاعب"><button class="lnk">حفظ</button></form><button class="lnk" style="color:var(--red)" data-del="${esc(id)}">حذف</button></div></div>
   ${v?`<p class="foot" style="text-align:center">له مقعد مجاني، باقي ${cntT(v.left)}</p>`:''}`}
 const pfRefresh=()=>{const x=$('#sheetbg').classList.contains('on')&&$('#sheet [data-pf]');if(x)roster.some(p=>p.id===x.dataset.pf)?profile(x.dataset.pf):closeSheet()};
@@ -1553,7 +1553,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.rgadd){const R=regOf();if(!R.list.some(x=>x.id===d.rgadd))R.list.push({id:d.rgadd,paid:0,at:Date.now(),free:null});await regSave();return}
   if(d.rgpay){const x=regOf().list.find(z=>z.id===d.rgpay);if(x){x.paid=x.paid?0:1;await regSave()}return}
   if(d.rgfree){const x=regOf().list.find(z=>z.id===d.rgfree),v=freeFor(d.rgfree);if(x&&v){x.free=v.from.id;x.paid=0;await regSave();toast('استخدم مقعده المجاني')}return}
-  if(d.rgdel){if(d.sure!=='1'){d.sure='1';b.textContent='تأكيد';return}const R=regOf();R.list=R.list.filter(z=>z.id!==d.rgdel);await regSave();return}
+  if(d.rgdel){if(d.sure!=='1'){askSure(b,'تأكيد');return}const R=regOf();R.list=R.list.filter(z=>z.id!==d.rgdel);await regSave();return}
   if(b.id==='rgclear'){if(d.sure!=='1'){d.sure='1';b.textContent='متأكد؟ اضغط مرة ثانية';return}grp().reg={list:[]};await regSave();return}
   if(b.id==='rgaddtile'){addOpen=true;render();const i=$('#rgnew');i&&i.focus();return}
   if(b.id==='rggo'){const t=tourG(),src=grp();if(!t){groupSheet();toast('حدد جماعة البطولة من «تعديل»');return}
@@ -1863,7 +1863,7 @@ document.addEventListener('click',async e=>{
     else if(t&&!last){tieSheet(s,t);return}
     const c=clone(s);c.done=true;c.finishedAt=Date.now();if(isT(c)&&grp().reg&&grp().reg.list.length){c.reg=grp().reg.list.map(x=>Object.assign({},x));grp().reg={list:[]};await saveGroups()}delete c.clk;present=new Set();undoSnap=clone(s);const fr=isTourG(grp())&&lastFr();tab='hist';histOpen=c.id;orgPage=null;await saveSession(c);if(fr){backTo={id:fr};setLG(fr)}window.scrollTo(0,0);toast(isT(c)?'انتهت البطولة':'انتهت الجلسة',true);return}
   if(b.id==='cancel'){if(d.hold&&e.detail){holdHint(b);return}if(d.sure!=='1'){askSure(b,doneCount(active())?'بتنمسح النتايج، متأكد؟':'متأكد؟');return}cancelSession();return}
-  if(d.del){if(d.sure!=='1'){d.sure='1';b.textContent='تأكيد الحذف';return}if($('#sheet [data-pf]'))closeSheet();roster=roster.filter(p=>p.id!==d.del);present.delete(d.del);await saveRoster();return}
+  if(d.del){if(d.sure!=='1'){d.sure='1';b.textContent='تأكيد الحذف';return}if($('#sheet [data-pf]'))closeSheet();roster=roster.filter(p=>p.id!==d.del);present.delete(d.del);const R=grp().reg;if(R&&!PARTNER)R.list=R.list.filter(z=>z.id!==d.del);await saveRoster();return}
   if(d.ren){const p=roster.find(x=>x.id===d.ren),row=b.closest('[data-row]');row.innerHTML=`<form class="gr" data-renf="${esc(p.id)}" style="display:flex;gap:8px"><input value="${esc(p.name)}" maxlength="30" style="flex:1;border:0;background:var(--fill);border-radius:8px;padding:0 10px;font-size:17px;min-height:36px"><button class="lnk">حفظ</button></form>`;row.querySelector('input').focus();return}
   if(d.hopen){const x=allSessions.find(z=>z.id===d.hopen);if(x)toGroup(x.gid||'g1');histOpen=d.hopen;render();window.scrollTo(0,0);return}
   if(d.hback){histOpen=null;render();return}

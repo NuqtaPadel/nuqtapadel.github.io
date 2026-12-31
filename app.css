@@ -444,7 +444,7 @@ html:not(.guest):not([data-tab=play]) #gsel,html.partner #gsel,html.partner [dat
 .lvl{flex:none;min-width:36px;height:36px;padding:0 4px;border-radius:10px;background:var(--acc-soft);color:var(--acc);display:grid;place-items:center;font-weight:700;font-size:15px}.lvl.no{background:var(--fill);color:var(--sub)}
 .pl>button.gr{display:flex;align-items:center;gap:12px;text-align:start;min-width:0;min-height:44px;font:inherit;color:inherit}
 .pl>button.gr>.gr{display:block;min-width:0}.pl b{font-size:17px;overflow-wrap:anywhere}.pl>button.gr .sm{display:block}
-.pl .plok{color:var(--inc);white-space:nowrap}.pl .paid,.pl .wab{min-height:38px;flex:none}.wab.nop{background:var(--fill);color:var(--sub)}
+.pl .plok{color:var(--inc);white-space:nowrap}.pl .plok[data-sure="1"]{color:var(--red)}.pl .paid,.pl .wab{min-height:38px;flex:none}.wab.nop{background:var(--fill);color:var(--sub)}
 .pladd{margin-bottom:10px}
 .qa{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin:14px 0 10px}.qa .btn{margin:0;padding-inline:4px;font-size:15px}
 .pfn{display:flex;gap:8px}.pfn input{flex:1;min-width:0;border:0;background:var(--fill);border-radius:8px;padding:0 10px;font-size:17px;min-height:38px;color:inherit}
