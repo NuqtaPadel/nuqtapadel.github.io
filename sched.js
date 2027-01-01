@@ -40,12 +40,13 @@ function schedHistory(rounds){
   rounds.forEach(r=>{r.m.forEach(([A,B])=>{[A,B].forEach(p=>part[pk(p[0],p[1])]=(part[pk(p[0],p[1])]||0)+1);A.forEach(x=>B.forEach(y=>opp[pk(x,y)]=(opp[pk(x,y)]||0)+1))});r.rest.forEach(i=>rc[i]=(rc[i]||0)+1);last=r.rest});
   return{part,opp,rc,last};
 }
-/* Mexicano: next round from current ranking (best first). 1&4 vs 2&3 on each court */
+/* Mexicano: next round from current ranking (best first). First & last vs second & second-last across everyone playing, then third & third-last vs fourth & fourth-last, and so on */
 function mexRound(ranked,courts,restCount,lastRest){
   const n=ranked.length,c=Math.min(courts,Math.floor(n/4)),restN=n-4*c,lr=new Set(lastRest||[]);
   const rest=ranked.slice().map(i=>[i,(restCount[i]||0)*10+(lr.has(i)?5:0)+Math.random()]).sort((a,b)=>a[1]-b[1]).slice(0,restN).map(x=>x[0]);
   const play=ranked.filter(i=>!rest.includes(i)),m=[];
-  for(let g=0;g<c;g++){const q=play.slice(g*4,g*4+4);m.push([[q[0],q[3]],[q[1],q[2]]])}
+  const z=play.length-1;
+  for(let i=0;i<2*c;i+=2)m.push([[play[i],play[z-i]],[play[i+1],play[z-i-1]]]);
   return{m,rest};
 }
 if(typeof module!=='undefined')module.exports={genSchedule,schedHistory,mexRound};
